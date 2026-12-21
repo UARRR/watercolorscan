@@ -1,0 +1,37 @@
+# Watercolor Scan
+
+A local browser editor for scanned watercolor artwork. Estimate paper color and grain across a batch, clean the background, adjust pigments, crop, white out stray marks and export in order.
+
+[Try Watercolor Scan](https://watercolorscan.com/) · [Contribute](CONTRIBUTING.md)
+
+## Run locally
+
+Use Python 3 from this directory and open [the editor](http://127.0.0.1:8080/) in a modern browser.
+
+    python3 -m http.server 8080 --bind 127.0.0.1 --directory web
+
+The web directory is the editable source and can also be served directly over HTTPS. No build, account or backend is required. Workers need an HTTP origin.
+
+## Privacy and recovery
+
+The editor processes files on your device. It uses IndexedDB to save one batch of originals and edit settings. Anyone using the same browser profile can reopen it. The editor checks expiry on startup and clears drafts older than 24 hours. Removing the last artwork clears the draft without deleting the original files. Export before closing if storage is unavailable or you need permanent copies. Clearing site data also clears recovery and local preferences.
+
+## Code map
+
+- app.js runs the editor. batch.js coordinates previews, background work and export.
+- worker.js handles pixel processing and encoding. paper.js, profiles.js, color.js and frame.js implement analysis, color and composition.
+- draft.js manages browser storage. welcome.js starts the app.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for a synthetic browser test.
+
+## License and credits
+
+Original editor code copyright 2026 Marcel Wichmann. Licensed under [GNU GPL version 3 only](LICENSE), without warranty. SPDX identifier GPL-3.0-only.
+
+The hosted site's comics, portrait, illustrations, mascot, guides and personal contact details are excluded from this distribution and the code license. This edition uses a simple page symbol and omits the hosted gallery and email request flow.
+
+Third-party components retain their own licenses.
+
+- client-zip 2.6.0 by David Junger, MIT. Notice in web/client-zip.js. [Upstream source](https://github.com/Touffy/client-zip).
+- Adapted liquid-glass 0.3.0 CSS and SVG filter, MIT. Notice in web/style.css.
+- Fraunces by the Fraunces Project Authors, [SIL Open Font License 1.1](web/fraunces-license.txt).

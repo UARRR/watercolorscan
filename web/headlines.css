@@ -1,0 +1,15 @@
+/* Copyright 2026 Marcel Wichmann · SPDX-License-Identifier: GPL-3.0-only */
+/* Latin variable subset, SIL Open Font License in fraunces-license.txt */
+@font-face{
+ font-family:Fraunces;
+ src:url("fraunces.woff2") format("woff2");
+ font-weight:100 900;
+ font-style:normal;
+ font-display:swap
+}
+#welcome :is(#pageTitle,#importChoices h2,.signoff h2),
+article :is(h1,h2,h3){
+ font-family:Fraunces,Georgia,serif;
+ font-weight:630;
+ text-wrap:balance
+}

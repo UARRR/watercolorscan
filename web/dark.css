@@ -1,0 +1,90 @@
+/* Copyright 2026 Marcel Wichmann · SPDX-License-Identifier: GPL-3.0-only */
+/* Keep paper, thumbnails and the comparison surface in their original colors. */
+@media (prefers-color-scheme: dark) {
+ :root{
+  color-scheme:dark;
+  --ink:#f4f3ef;
+  --muted:#b3b6bc;
+  --line:#3a3b40;
+  --accent:#bfdff4;
+  --paper:#222328;
+  --page:#16171a;
+  --field:#2e3036;
+  --hover:#393c43;
+  --selected:#303f4b;
+  --copy:#d0d1d5;
+  --shadow:0 12px 48px #0006,0 0 0 1px #ffffff12;
+  background:var(--page);
+ }
+ body{background:#101113}
+ ::selection{background:#435d75;color:white}
+
+ /* Welcome and illustrated guides */
+ body:has(#welcome:not([hidden])),body:has(article){background:var(--page);color:var(--ink)}
+ #welcome{color:var(--ink)}
+ #welcome .tagline,.signoff p,article :is(p,li){color:var(--copy)}
+ #welcome #importChoices{background:#1b1c20}
+ .dots{color:#53565e}
+ #welcome #importChoices:is(:hover,:focus-within) .dots,body.drag #welcome #importChoices .dots{color:var(--accent)}
+ body.drag #welcome #importChoices{background:#202b34}
+ .paperPal,.loadingPal{color:#17181b;filter:drop-shadow(0 2px 3px #0004)}
+ .paperPal ellipse,.loadingPal ellipse{fill:#fff}
+ #welcome :is(#selectScans,#chooseAtEnd),.action{background:var(--ink);color:var(--page)}
+ #welcome :is(#selectScans,#chooseAtEnd):hover,.action:hover{background:var(--accent);color:var(--page)}
+ #welcome .formats,.guides a,article figcaption{color:var(--muted)}
+ .guides a{text-decoration-color:#67696f}
+ .guides a:is(:hover,:focus-visible),main a:hover,#welcome .messages a{color:var(--accent)}
+ .proofView{box-shadow:0 10px 36px #0004}
+ #welcome #artExamples button{box-shadow:inset 0 0 0 1px var(--line)}
+ #welcome #artExamples button:is(:hover,[aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--accent)}
+ #welcome .messages :is(h2,p,dd){background:#292a2f}
+ #welcome .exchange dt{background:var(--selected);color:#e1f1fd}
+ .scribble{filter:invert(1)}
+ .sizes{background:var(--paper)}
+
+ /* Workspace and mobile sheet */
+ header .files{background:#1b1c20;border-color:var(--line)}
+ body:not(.retouching) header #toolDock,body:not(.sides,.retouching) header,#adjustments .panelTitle{
+  background:var(--paper);border-color:var(--line)
+ }
+ header #toolDock,#film button,#film .slot{color:var(--copy)}
+ .files #thumbs button[aria-pressed]:hover,#settings:hover{background:var(--field)}
+ .files #thumbs button[aria-pressed=true],body:not(.sides) header .mobileControl[aria-expanded=true]:not(#sheetHandle),
+ #views label:has(:checked){background:var(--selected);color:var(--accent)}
+ #thumbs button[aria-pressed=true] span{color:var(--page)}
+ #film .slot,#report{background:var(--field)}
+ #sheetHandle::after{background:#696b74}
+ #sheetHandle:active::after{background:var(--muted)}
+ #film .slot:hover,#film .slot:focus-visible,body.drag #film .slot{background:var(--hover)}
+ #removeScan svg{color:var(--page);border-color:#1b1c20}
+ #removeScan:hover svg{background:var(--accent)}
+ #sheet{--accent:#101010;--ink:#191919;color:#191919;box-shadow:0 14px 44px #0006}
+ .retouching header #toolDock{--lg-tint:40 42 48;--lg-edge-light:#ffffff24}
+ .retouching header #toolDock::after{opacity:.32}
+ .retouching header #toolDock,.retouching #markHint{background-color:#222328f5;border-color:#ffffff21;box-shadow:var(--shadow)}
+ #busy.working,#importStatus,#scanIssue,#calibration{background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
+ #emptyCanvas{background:#26272b}
+ #importPreview:not(:empty)::after{background:linear-gradient(transparent 25%,#fff2,transparent 75%)}
+
+ /* Fields, sheets and export */
+ button,select,.choice,nav #framing.choice,#firstDate,#prefix,#paperRequest input,
+ #closeBatch,.exportSummary,#moreDownloads,#batchMeter{background:var(--field);border-color:#474950}
+ .choice,nav #framing.choice{box-shadow:inset 0 0 0 1px #ffffff0d}
+ .choice::after{border-color:var(--muted)}
+ .choice select::picker(select){background:var(--paper);box-shadow:var(--shadow)}
+ .choice option:checked{background:var(--selected)}
+ button:hover,select:hover,.choice:hover,nav #framing.choice:hover,.choice option:is(:hover,:focus-visible),
+ nav button:hover,#views label:hover,#closeBatch:hover,.exportAction.secondary:hover,#moreDownloads:hover,
+ #moreDownloads[aria-expanded=true],#moreDownloads:not([hidden])+#downloadBatch:hover,#calibration button:hover{background:var(--hover)}
+ #paperRequest p,#paperRequest small,#calibration p{color:var(--copy)}
+ #save,#markTools #finishMarks,#draftRequest,.exportAction:not(.secondary),#busy:not(.working),
+ #retryScan,#retryFile{background:var(--ink);color:var(--page)}
+ #save:hover,.exportAction:not(.secondary):hover,#draftRequest:hover,#markTools #finishMarks{background:var(--accent)}
+ #save:focus-visible,#finishMarks:focus-visible{outline-color:var(--page)}
+ #moreDownloads:not([hidden])+#downloadBatch{color:var(--ink);background:var(--field);box-shadow:var(--shadow)}
+ #progressArt{background:radial-gradient(ellipse at 50% 35%,#424650,#2b2d33 68%,#25262b)}
+ #feedback,#welcome #dropNotice{background:#34373e;color:var(--ink);box-shadow:var(--shadow)}
+ #feedback button{color:var(--accent)}
+ :is(#paperRequest,#editScope,#picker,#batchDialog)[open]{box-shadow:var(--shadow)}
+ :is(#paperRequest,#editScope,#picker,#batchDialog,#calibration)[open]::backdrop{background:#050608a8}
+}

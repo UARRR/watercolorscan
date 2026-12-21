@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+.env*
+playwright-report/
+test-results/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.tif*
+*.zip

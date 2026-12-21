@@ -1,0 +1,262 @@
+<!doctype html>
+<!-- Copyright 2026 Marcel Wichmann · SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clean up your watercolor scans for free</title>
+<link rel="preload" href="fraunces.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="headlines.css">
+<link rel="stylesheet" href="welcome.css">
+<link rel="stylesheet" href="calibration.css">
+<link rel="stylesheet" href="dark.css" media="(prefers-color-scheme: dark)">
+<script>
+document.documentElement.classList.add('restoring')
+// Keep the picker reachable even if browser storage stalls.
+setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
+</script>
+<body style="--lg-filter:url(#liquid-glass-filter)">
+<!-- Static filter adapted from @dpawlikowski/liquid-glass 0.3.0. License in style.css. -->
+<svg style="position:absolute" aria-hidden="true" focusable="false" width="0" height="0" xmlns="http://www.w3.org/2000/svg">
+  <filter id="liquid-glass-filter" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+    <feTurbulence
+      type="fractalNoise"
+      baseFrequency="0.008"
+      numOctaves="2"
+      seed="7"
+      result="noise"
+    >
+
+    </feTurbulence>
+    <feDisplacementMap
+      in="SourceGraphic"
+      in2="noise"
+      scale="15"
+      xChannelSelector="R"
+      yChannelSelector="G"
+    />
+  </filter>
+</svg>
+<header id="editorBar">
+  <button id="sheetHandle" class="mobileControl" aria-label="Expand sheet" aria-expanded="false" aria-controls="film toolDock"></button>
+  <button id="artworksTab" class="mobileControl" aria-expanded="false" aria-controls="film">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path d="M7 21h11a3 3 0 0 0 3-3V7M3 14l5-5 3 3 2-2 4 4"/></svg>
+    Artworks <span id="artCount"></span>
+  </button>
+  <button id="editTab" class="mobileControl" aria-expanded="false" aria-controls="toolDock">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4m-15 7 13-13a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1Z"/></svg>Edit
+  </button>
+  <div class="files" role="region" aria-label="Artworks">
+
+  <input hidden type="file" multiple id="file" accept="image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff">
+  <div id="film" hidden>
+    <div id="thumbs" role="group" aria-label="Scans"></div>
+    <button class="slot" id="addScans" title="Add scans" aria-label="Add scans">+</button>
+  </div>
+  <div class="actions">
+  <button id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M4 16v5h16v-5"/></svg>Save</button>
+  </div>
+  </div>
+  <div id="toolDock" class="liquid-glass">
+  <div id="paperType">
+    <label for="preset">Paper type</label>
+    <div class="paperChoice choice">
+      <span id="paperLabel" aria-hidden="true"></span>
+      <select id="preset"></select>
+    </div>
+  </div>
+  <nav aria-label="Image tools">
+    <label id="framing" class="choice" hidden title="Aspect ratio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></svg><span id="ratioLabel"></span>
+      <select id="ratio" aria-label="Aspect ratio">
+        <option value="free">Free</option>
+        <option value="original">Original scan</option>
+        <option value="1:1">1:1 · Square</option>
+        <optgroup label="Instagram">
+          <option value="3:4" selected>3:4 · Post / Carousel</option>
+          <option value="9:16">9:16 · Story / Reel</option>
+        </optgroup>
+        <option value="4:5">4:5 · Portrait</option>
+        <option value="4:3">4:3 · Landscape</option>
+        <option value="2:3">2:3 · Portrait</option>
+        <option value="3:2">3:2 · Landscape</option>
+        <option value="16:9">16:9 · Widescreen</option>
+      </select>
+    </label>
+
+    <div id="views">
+      <label title="Compare with the original"><input id="compare" type="checkbox" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4"/></svg>Compare</label>
+      <button id="ref" aria-pressed="false" hidden>Mac app</button>
+    </div>
+    <button id="whiteout" title="Whiteout" disabled><svg viewBox="0 0 24 24"><path d="M3 15 14 4q1-1 2 0l5 5q1 1 0 2L11 21H8l-5-5Z M8 10l7 7M10 21h11"/></svg>Whiteout</button>
+    <div id="markTools" hidden>
+      <button id="undoMark" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-3"/></svg></button><button id="redoMark" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l6 6-6 6M21 10H9a5 5 0 0 0 0 10h3"/></svg></button>
+      <button id="fitView" title="Fit editing view" aria-label="Fit editing view" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M7 8h10v8H7z"/></svg></button>
+      <button id="finishMarks" title="Done" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+    </div>
+  </nav>
+<aside id="adjustments" aria-label="Adjustments">
+  <div class="row panelTitle">
+    <button id="settings" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Detail editing</button>
+    <button type="button" id="reset" title="Reset paper and color adjustments">Reset</button>
+  </div>
+  <div id="detailsPanel" hidden>
+
+  <form id="controls">
+    <div id="sampling" hidden>
+      <span id="swatch"></span><button type="button" id="sample">Sample paper</button>
+      <button type="button" id="clear" hidden>Use auto</button>
+    </div>
+    <p id="paperInfo" role="status"></p>
+    <div id="sliders"></div>
+  </form>
+  <div id="report" hidden>
+    <div class="row"><strong>Mac comparison</strong><span id="time"></span></div>
+    <p id="metrics"></p>
+    <label class="check"><input type="checkbox" id="locked"> Use Mac paper estimate</label>
+  </div>
+  </div>
+</aside>
+  </div>
+</header>
+<dialog id="calibration" aria-labelledby="calTitle">
+  <div class="calTop">
+    <h2 id="calTitle">Saved profiles</h2>
+    <button id="calClose" aria-label="Close saved profiles">×</button>
+  </div>
+  <div class="calBody">
+    <div id="calSaved"></div>
+    <p id="calMessage" role="status"></p>
+  </div>
+</dialog>
+
+<dialog id="editScope" aria-labelledby="scopeQuestion">
+  <form method="dialog">
+    <h2 id="scopeQuestion"></h2>
+    <button value="one" autofocus>This artwork only</button>
+    <button value="all" id="applyAll"></button>
+    <button value="cancel">Cancel</button>
+  </form>
+</dialog>
+
+<div id="feedback" role="status" hidden><span></span><button type="button" hidden>Undo</button><button aria-label="Dismiss">×</button></div>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <div class="exportBody">
+    <div class="row exportHeader">
+      <button id="exportBack" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <h2 id="batchTitle" tabindex="-1" autofocus>Export</h2>
+      <button id="closeBatch" aria-label="Close export"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div class="exportSteps">
+      <div id="exportSettings" hidden>
+        <div class="exportSummary"><span class="miniStack" aria-hidden="true"></span><div><strong id="outputName"></strong><small id="outputInfo"></small></div></div>
+        <div class="compressRow">
+          <label for="compression">Format &amp; compression</label>
+          <div class="choice"><select id="compression">
+            <option value="png">PNG · Original quality</option>
+            <option value="optimized">PNG · Lossless compression</option>
+            <option value="balanced" selected>PNG · Balanced (lossy)</option>
+            <option value="palette">PNG · 256 colors</option>
+            <option value="smallPalette">PNG · 128 colors</option>
+            <option value="fine">JPEG · High quality</option>
+            <option value="social">JPEG · Balanced</option>
+            <option value="compact">JPEG · Smallest</option>
+          </select></div>
+        </div>
+      </div>
+      <div id="exportNames" hidden>
+        <div id="nameFields">
+          <label for="naming">Name files by</label>
+          <div class="choice"><select id="naming">
+            <option value="number">Order and original name</option>
+            <option value="original">Original name</option>
+            <option value="custom">Custom name</option>
+            <option value="date">Date</option>
+          </select></div>
+          <div id="customOptions" hidden><label for="prefix">Custom name</label>
+            <input id="prefix" placeholder="Watercolors" maxlength="80" autocomplete="off"></div>
+          <div id="dateOptions" hidden>
+            <label id="dateLabel" for="firstDate">Start date</label>
+            <input type="date" id="firstDate" min="0001-01-01" max="9999-12-31" aria-describedby="dateHint">
+          </div>
+          <small id="dateHint" aria-live="polite"></small>
+        </div>
+        <ol id="namePreview" tabindex="0" aria-label="File name preview"></ol>
+      </div>
+      <div id="exportWorking" hidden>
+        <div id="progressArt" aria-hidden="true"></div>
+        <div id="progressDetails">
+          <div class="row"><strong id="batchProgress" role="status"></strong><span id="progressCount"></span></div>
+          <progress id="batchMeter" aria-label="Export progress"></progress>
+          <small id="progressName"></small>
+          <div id="exportIssue" hidden><p role="alert"></p><button id="retryFile">Retry</button> <button id="skipFile">Skip this file</button></div>
+        </div>
+      </div>
+      <div id="exportReady" hidden>
+        <img id="exportImage" alt="Cleaned PNG" hidden>
+        <ol id="fileSizes" aria-label="Exported file sizes" tabindex="0" hidden></ol>
+        <p id="skippedFiles" hidden></p><div id="exportSize"></div>
+        <small id="fileSummary"></small>
+        <p id="exportHelp" role="status"></p>
+      </div>
+    </div>
+    <div class="exportFooter">
+      <button class="exportAction" id="toNames">Continue to file names</button>
+      <button class="exportAction" id="prepareExport"></button>
+      <button class="exportAction secondary" id="cancelBatch">Cancel</button>
+      <div id="readyActions" hidden>
+        <button id="moreDownloads" aria-label="More download options" aria-controls="downloadBatch" aria-expanded="false" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" style="stroke-width:3.5"/></svg>
+        </button>
+        <a class="exportAction" id="downloadBatch" hidden download="Artwork.zip">Download ZIP</a>
+        <button class="exportAction" id="shareBatch" hidden>Download images</button>
+        <button class="exportAction" id="shareFile" hidden>Share</button>
+        <a class="exportAction" id="downloadFile" hidden download>Download PNG</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+<div id="welcome" role="main" aria-labelledby="pageTitle">
+  <div id="dropNotice" role="status" hidden></div>
+  <div id="start">
+    <h1 id="pageTitle">Clean up your watercolor scans</h1>
+    <p class="tagline">Scans and edits stay in this browser. Your last batch reopens automatically for up to 24 hours. Remove all artworks to clear the draft.</p>
+    <div id="importChoices">
+      <svg class="dots" aria-hidden="true"><rect x="2" y="2" rx="20"/></svg>
+      <svg class="paperPal" viewBox="0 0 40 34" aria-hidden="true">
+        <g class="page"><rect x="10" y="4" width="20" height="26" rx="2" fill="white" stroke="currentColor"/>
+        <path class="smudges" d="M14 12h12m-12 5h12m-12 5h8" stroke="currentColor"/></g>
+      </svg>
+      <h2>Drop your scans here</h2>
+      <button id="selectScans">Choose files</button>
+      <p class="trust">Free. No account. No uploads. No AI.</p>
+      <p class="formats">PNG, JPEG or WebP · Up to 40 MP each</p>
+    </div>
+  </div>
+</div>
+<main>
+<section>
+  <div id="viewport">
+    <div id="emptyCanvas" hidden>
+      <div id="importLayer" hidden>
+        <div id="importPreview" aria-hidden="true"></div>
+        <div id="importStatus" role="status"></div>
+      </div>
+    </div>
+    <div id="sheet" hidden>
+      <div id="imageClip" role="group" aria-label="Artwork"><canvas id="right"></canvas><div id="comparison"><canvas id="left"></canvas></div></div>
+      <div id="markSurface" hidden><canvas id="pendingMark" width="1" height="1" hidden></canvas></div>
+      <div id="grips" hidden></div>
+      <div id="divider" aria-hidden="true"><b id="splitHandle">‹ ›</b></div>
+      <input id="split" type="range" min="0" max="100" value="44" aria-label="Comparison divider">
+    </div>
+    <div id="scanIssue" hidden><p role="alert"></p><button id="retryScan">Retry</button> <button id="skipScan">Skip</button></div>
+    <span id="busy" role="status" hidden></span>
+  </div>
+  <footer>
+    <div id="markHint" hidden><span id="whiteHint">Tap dust or drag over an area to whiten it.</span><span id="markCount" aria-live="polite"></span></div>
+  </footer>
+</section>
+</main>
+<script src="profiles.js"></script><script src="app.js"></script><script src="batch.js"></script><script src="draft.js"></script><script src="calibration.js"></script><script src="welcome.js"></script>
+</html>

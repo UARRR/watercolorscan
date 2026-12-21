@@ -1,0 +1,16 @@
+/* Copyright 2026 Marcel Wichmann · SPDX-License-Identifier: GPL-3.0-only */
+#calibration{width:min(560px,94vw);max-height:92dvh;border:0;border-radius:20px;box-shadow:0 12px 56px #0003;padding:0;background:white;color:#191919;--pad:clamp(16px,4vw,25px)}
+#calibration[open]{display:flex;flex-direction:column}
+#calibration::backdrop{background:#0007}
+#calibration :is(.calTop,.calRow){display:flex;align-items:center;gap:12px;justify-content:space-between}
+#calibration .calTop{flex:none;padding:12px var(--pad)}
+#calibration .calTop{padding-bottom:4px}
+#calTitle{font:630 23px/1.2 Fraunces,Georgia,serif}
+#calibration button{border:0;background:transparent;padding:0 6px;min-height:44px;font-size:14px}
+#calibration button:hover{background:#eee}
+#calibration #calClose{font-size:24px;width:44px;margin-right:-10px;border-radius:50%}
+#calibration .calBody{overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) 8px;min-height:0}
+#calibration p{font-size:15px;line-height:1.5;margin:10px 0;color:#505050}
+#calSaved .calRow{overflow-wrap:anywhere}
+#paperLabel{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.sides) .paperChoice{min-width:0}
