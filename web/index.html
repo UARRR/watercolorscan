@@ -51,6 +51,9 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
 
   <input hidden type="file" multiple id="file" accept="image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff">
   <div id="film" hidden>
+    <button id="discardDraft" type="button" aria-label="Discard draft" title="Discard draft">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
     <div id="thumbs" role="group" aria-label="Scans"></div>
     <button class="slot" id="addScans" title="Add scans" aria-label="Add scans">+</button>
   </div>
@@ -98,7 +101,7 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
 <aside id="adjustments" aria-label="Adjustments">
   <div class="row panelTitle">
     <button id="settings" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Detail editing</button>
-    <button type="button" id="reset" title="Reset paper and color adjustments">Reset</button>
+    <button type="button" id="reset" hidden title="Reset paper and color adjustments">Reset</button>
   </div>
   <div id="detailsPanel" hidden>
 
@@ -220,7 +223,7 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
   <div id="dropNotice" role="status" hidden></div>
   <div id="start">
     <h1 id="pageTitle">Clean up your watercolor scans</h1>
-    <p class="tagline">Scans and edits stay in this browser. Your last batch reopens automatically for up to 24 hours. Remove all artworks to clear the draft.</p>
+    <p class="tagline">Scans and edits stay in this browser. Your last batch reopens automatically for up to 24 hours. Use the × above the artwork list to discard the draft.</p>
     <div id="importChoices">
       <svg class="dots" aria-hidden="true"><rect x="2" y="2" rx="20"/></svg>
       <svg class="paperPal" viewBox="0 0 40 34" aria-hidden="true">

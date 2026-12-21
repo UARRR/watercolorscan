@@ -250,11 +250,15 @@ function bindDrag(handle,side){
    fit()
  }
 }
+const initialPaper=()=>example?.settings.paperPreset||defaultProfile
+const initialSlider=([id,,,,value])=>id==='blue'?Math.round((example?.settings.blues?.hue||0)*100):value
 function values(){
  $('preset').querySelector('[value="other"]').text=automaticLabel(current)
  $('preset').dataset.applied=$('preset').value
  $('paperLabel').textContent=$('preset').selectedOptions[0]?.text||''
  const settings={framing:!example?.paper,paperPreset:$('preset').value,crop:example?.settings.crop}
+ $('reset').hidden=!sample&&!$('locked').checked&&settings.paperPreset===initialPaper()&&
+   controls.every(control=>Number($(control[0]).value)===initialSlider(control))
  settings.custom=profileForItem(current,settings.paperPreset)
  for(const [id] of controls){
    settings[id]=Number($(id).value)/100
@@ -307,9 +311,9 @@ $('sheet').addEventListener('click',e=>{
 function defaults(){
  sample=null
  pickingMode(false)
- $('preset').value=example?.settings.paperPreset||defaultProfile
+ $('preset').value=initialPaper()
  $('locked').checked=false
- for(const [id,,,,v] of controls) $(id).value=id==='blue'?(example?.settings.blues?.hue||0)*100:v
+ for(const control of controls)$(control[0]).value=initialSlider(control)
  values()
 }
 const viewport=$('viewport'),sheet=$('sheet')

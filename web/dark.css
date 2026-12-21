@@ -52,13 +52,22 @@
  .files #thumbs button[aria-pressed=true],body:not(.sides) header .mobileControl[aria-expanded=true]:not(#sheetHandle),
  #views label:has(:checked){background:var(--selected);color:var(--accent)}
  #thumbs button[aria-pressed=true] span{color:var(--page)}
- #film .slot,#report{background:var(--field)}
+ #discardDraft svg,#film .slot,#report{background:var(--field)}
  #sheetHandle::after{background:#696b74}
  #sheetHandle:active::after{background:var(--muted)}
- #film .slot:hover,#film .slot:focus-visible,body.drag #film .slot{background:var(--hover)}
+ #discardDraft:hover svg,#film .slot:hover,#film .slot:focus-visible,body.drag #film .slot{background:var(--hover)}
  #removeScan svg{color:var(--page);border-color:#1b1c20}
  #removeScan:hover svg{background:var(--accent)}
  #sheet{--accent:#101010;--ink:#191919;color:#191919;box-shadow:0 14px 44px #0006}
+ /* Handles straddle white paper and a near-black canvas. */
+ .grip::after{
+  opacity:1;background:#818994;border-color:#ffffffa8;
+  box-shadow:0 0 0 1px #0005,0 1px 3px #0004
+ }
+ #sheet.cropping .grip::after,.grip:focus-visible::after{background:#24282e;border-color:white}
+ @media(hover:hover){
+  .grip:hover::after{background:#24282e;border-color:white}
+ }
  .retouching header #toolDock{--lg-tint:40 42 48;--lg-edge-light:#ffffff24}
  .retouching header #toolDock::after{opacity:.32}
  .retouching header #toolDock,.retouching #markHint{background-color:#222328f5;border-color:#ffffff21;box-shadow:var(--shadow)}

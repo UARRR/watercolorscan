@@ -14,7 +14,7 @@ The web directory is the editable source and can also be served directly over HT
 
 ## Privacy and recovery
 
-The editor processes files on your device. It uses IndexedDB to save one batch of originals and edit settings. Anyone using the same browser profile can reopen it. The editor checks expiry on startup and clears drafts older than 24 hours. Removing the last artwork clears the draft without deleting the original files. Export before closing if storage is unavailable or you need permanent copies. Clearing site data also clears recovery and local preferences.
+The editor processes files on your device. It uses IndexedDB to save one batch of originals and edit settings. Anyone using the same browser profile can reopen it. The editor checks expiry on startup and clears drafts older than 24 hours. Use the × above the artwork list and confirm to discard the batch. Removing the last artwork also clears the draft. Your original files stay untouched. Export before closing if storage is unavailable or you need permanent copies. Clearing site data also clears recovery and local preferences.
 
 ## Code map
 

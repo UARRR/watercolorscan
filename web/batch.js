@@ -141,8 +141,10 @@ function preview(item,image,box,scale,mask){
  c.width=Math.max(1,Math.round(box[2]*k))
  c.height=Math.max(1,Math.round(box[3]*k))
  drawComposition(c,image,box,scale,mask)
- item.img.src=c.toDataURL('image/jpeg',.87)
- item.img.hidden=false
+ // Reuse the strip's small JPEG on restore, without another decode of the scan.
+ item.thumb=c.toDataURL('image/jpeg',.87)
+ item.img.src=item.thumb
+ scheduleDraft()
  if(item===current&&!item.previewed)showImportPreview(item)
  c.width=c.height=1
 }
@@ -542,7 +544,6 @@ function drawStrip(){
      item.tile.append(button)
      item.img=document.createElement('img')
      item.img.alt=''
-     item.img.hidden=!item.thumb
      if(item.thumb)item.img.src=item.thumb
      item.filename=document.createElement('b')
      item.filename.className='fileName'
@@ -978,7 +979,7 @@ function options(){
  resetExport()
  exportAll=batch.length>1
  const stack=batchDialog.querySelector('.miniStack')
- stack.replaceChildren(...batch.filter(item=>!item.img.hidden).slice(0,3).reverse().map(item=>item.img.cloneNode()))
+ stack.replaceChildren(...batch.filter(item=>item.img.src).slice(0,3).reverse().map(item=>item.img.cloneNode()))
  updateFormat()
  showStep('exportSettings','Export options')
 }
@@ -1017,7 +1018,7 @@ function previewProgress(items,index,filename){
  const cards=[items[index-1],items[index+1],items[index]]
  art.replaceChildren(...cards.map(item=>{
    const card=document.createElement('div')
-   if(item&&!item.img.hidden)card.append(item.img.cloneNode())
+   if(item&&item.img.src)card.append(item.img.cloneNode())
    return card
  }))
  $('progressName').textContent=filename

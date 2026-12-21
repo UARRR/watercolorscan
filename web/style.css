@@ -404,6 +404,14 @@ header #save svg{display:block}
  flex:none;width:var(--tile);height:var(--tile-height);border-radius:4px;
  background:white;box-shadow:0 1px 3px #0002
 }
+/* Keep the thumbnail slot and number in place until the first preview arrives. */
+.files #thumbs img:not([src]),.scanFloat:not([src]){
+ background:
+  linear-gradient(135deg,transparent 50%,var(--line) 50%) top right / 11px 11px no-repeat,
+  linear-gradient(110deg,transparent 15%,#ffffff24 50%,transparent 85%),
+  var(--field,#f2f2f2);
+ box-shadow:inset 0 0 0 1px var(--line)
+}
 .files #thumbs span{left:7px;bottom:7px}
 .fileName{
  font-size:12px;line-height:1.35;font-weight:500;white-space:normal;text-align:left;
@@ -513,6 +521,15 @@ body:not(.sides) #adjustments{margin-top:5px}
  background:#dedede;color:var(--ink)
 }
 #film #addScans{order:1}
+/* The batch action stays above the scrolling list, separate from each thumbnail’s ×. */
+#film #discardDraft{
+ align-self:flex-start;margin-left:8px;width:44px;height:44px;border-radius:50%;
+ background:transparent;color:var(--ink)
+}
+#discardDraft svg{width:32px;height:32px;padding:7px;border-radius:50%;background:#e9e9e9}
+#discardDraft:hover svg{background:#dedede}
+#discardDraft:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+body:not(.sides) #film #discardDraft{margin-left:2px}
 #film.empty #thumbs{display:none}
 .scanTile{position:relative;flex:none;scroll-margin:0}
 #film #removeScan{
@@ -693,7 +710,7 @@ header #toolDock{
 }
 #adjustments{
  overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:0 14px 16px;
- width:100%;border-top:1px solid var(--line)
+ width:100%
 }
 #adjustments .panelTitle{
  position:sticky;top:0;z-index:1;background:white;justify-content:space-between;gap:6px;min-height:50px

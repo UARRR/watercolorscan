@@ -58,7 +58,7 @@ function scheduleDraft(){
  clearTimeout(draftTimer)
  draftTimer=setTimeout(checkpoint,240)
 }
-let saves=Promise.resolve()
+let saves=Promise.resolve(), lastCommittedVersion
 function checkpoint(){
  if(!draftEnabled)return
  saves=saves.then(saveDraft)
@@ -71,9 +71,9 @@ async function saveDraft(){
    if(id!==draftId||!current||!batch.length)return
    const items=batch.map(item=>{
      item.fileKey??=Date.now()+':'+crypto.randomUUID()
-     const {label,fileKey,stock,generated,paperPreset,pendingRatio}=item
+     const {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio}=item
      const state=item===current&&original&&frames?editState():item.state
-     return {label,fileKey,stock,generated,paperPreset,pendingRatio,state}
+     return {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio,state}
    })
    const meta={id,items,selected:batch.indexOf(current),expires:Date.now()+draftLife,
      panelOpen:!panel.hidden,section:editorBar.dataset.section,
@@ -110,6 +110,7 @@ async function saveDraft(){
      tx.oncomplete=resolve
      tx.onabort=reject
    })
+   lastCommittedVersion=meta.version
    if(id===draftId)knownDraft=meta
  }catch{
    if(id===draftId)storageFailure()
@@ -131,7 +132,7 @@ async function discardLocal(){
    const tx=db.transaction('session','readwrite')
    const store=tx.objectStore('session')
    const meta=await requestValue(store.get('draft'))
-   if(meta&&(meta.id!==expected||meta.version!==knownDraft?.version)){
+   if(meta&&(meta.id!==expected||(meta.version!==knownDraft?.version&&meta.version!==lastCommittedVersion))){
      feedback('Another tab changed the draft. Reload before discarding it.')
      return
    }
@@ -139,6 +140,15 @@ async function discardLocal(){
    tx.oncomplete=()=>knownDraft=null
    tx.onabort=()=>feedback('Couldn’t delete the draft. Clear this site’s data in your browser.')
  }catch{feedback('Couldn’t delete the draft. Clear this site’s data in your browser.')}
+}
+$('discardDraft').onclick=()=>{
+ if(!batch.length)return
+ const scope=batch.length===1?'this artwork':'all '+batch.length+' artworks'
+ if(!confirm('Discard this draft? This removes '+scope+' and their edits from this browser. Your original files will stay untouched.'))return
+ if(!$('feedback').hidden)$('feedback').lastElementChild.click()
+ if(draftEnabled||batch.some(item=>item.fileKey&&knownDraft?.items.some(saved=>saved.fileKey===item.fileKey)))discardLocal()
+ load(null,null)
+ $('selectScans').focus({preventScroll:true})
 }
 async function restoreDraft(){
  const meta=await inspectDraft()
@@ -151,6 +161,8 @@ async function restoreDraft(){
      const record=await requestValue(db.transaction('session').objectStore('session').get(item.fileKey))
      if(!record)throw Error()
      if(generation||batch.length)return false
+     // Older drafts have no thumbnail. Only use inline previews from our encoder.
+     if(!item.thumb?.startsWith('data:image/jpeg;base64,'))delete item.thumb
      items.push({...item,file:new File([record.bytes],record.name,{type:record.type})})
    }
    draftId=meta.id
