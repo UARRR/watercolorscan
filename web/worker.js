@@ -1,6 +1,68 @@
 /* Copyright 2026 Marcel Wichmann · SPDX-License-Identifier: GPL-3.0-only */
 importScripts('frame.js','profiles.js','color.js','paper.js')
-let bitmap,rect,thumb
+let bitmap,rect,thumb,basePixels,baseKey
+// The preview worker owns one small, ungraded copy. Never grade a previous
+// preview, even when a gesture changes direction or a section is bypassed.
+let proofBase,proofSource,proofSettings,proofPaper
+// Approximate changes to paper while dragging from the measured white point
+// and the difference between the source and the finished cleanup. Re-running
+// detection on a smaller image changes its grain and makes pale edges jump.
+// On release the full worker computes the actual spatial masks at native size.
+function previewPaper(newPixels,s){
+ const a=proofSource.data,b=newPixels.data,[R,G,B]=proofPaper
+ const white=s.paper-proofSettings.paper
+ const texture=s.texture-proofSettings.texture
+ const faint=s.faint-proofSettings.faint
+ if(!white&&!texture&&!faint)return
+ for(let i=0;i<a.length;i+=4){
+   const r=R-a[i],g=G-a[i+1],blue=B-a[i+2]
+   const depth=max(r,g,blue),chroma=depth-min(r,g,blue)
+   const lightArea=1-step(depth,9,38)
+   const bare=lightArea*(1-step(chroma,2,9))
+   const recover=step(chroma,1,7)*lightArea
+   for(let j=0;j<3;j++){
+     const tint=255-proofPaper[j],d=max(0,proofPaper[j]-a[i+j])
+     const residual=255-b[i+j]-tint*(1-proofSettings.paper)
+     const restore=max(0,d-residual)
+     b[i+j]+=white*(tint+bare*d)+bare*texture*(texture<0?restore:max(0,residual))
+       -faint*recover*(faint>0?restore:max(0,residual))
+   }
+ }
+}
+function previewEdit({base,raw,settings,override,revision,init,auto}){
+ const s=resolveAdjustments(settings)
+ if(init){
+   proofBase=base
+   proofSource=raw
+   proofSettings=s
+   proofPaper=override||auto
+   return
+ }
+ const preview=new ImageData(proofBase.data.slice(),proofBase.width,proofBase.height)
+ previewPaper(preview,s)
+ gradePixels(preview,s)
+ postMessage({preview,revision},[preview.data.buffer])
+}
+function cleanPaper(input,settings,override,progress){
+ settings.profile=settings.custom||profileFor(settings.paperPreset)
+ const {rgb:auto,source,texture}=detectPaper(thumb,settings.profile)
+ if(texture){
+   // Bound the extra grain removal to the range of the calibrated stocks.
+   const grain={...settings.profile.grain,tone:[5+4*texture,13+5*texture],edge:[9+13*texture,17+25*texture]}
+   settings.profile={...settings.profile,grain}
+ }
+ if(!override&&(settings.profile.adaptive||settings.profile.calibrated)){
+   const model=scanModel(thumb,auto,settings.profile,source)
+   settings.profile=model.profile
+   levelPaper(input,model,settings.paper,auto)
+ }
+ progress?.()
+ const result=processPixels(input,override||auto,{...settings,ink:settings.baseInk??settings.ink})
+ if(settings.profile.fitted&&source==='scan'&&!override&&!settings.crop&&settings.paper){
+   adaptPigment(result,auto,localPaperTint(thumb,auto),settings.paper,input,thumb)
+ }
+ return {result,auto,source}
+}
 function raster(source,box,limit=Infinity,transparent=false){
  const [x,y,w,h]=box, scale=min(1,limit/max(w,h))
  const canvas=new OffscreenCanvas(max(1,round(w*scale)),max(1,round(h*scale)))
@@ -26,7 +88,12 @@ function compare(actual,expected){
  const n=a.length/4
  return {mae:delta/(3*n),peak,changed,over5,white,macWhite,n}
 }
-onmessage=async({data:{file,measureStock,reportWash,preview:makePreview,settings,reference,override,regions,revision,exportOnly,cached,compress,colors}})=>{
+onmessage=async({data:message})=>{
+ const {file,measureStock,reportWash,preview:makePreview,settings,reference,override,regions,revision,exportOnly,cached,compress,colors}=message
+ if(message.proof){
+   try{previewEdit(message)}catch(e){postMessage({revision,error:e.message})}
+   return
+ }
  if(compress){
    try{postMessage({png:await optimizePNG(compress,colors)})}
    catch{postMessage({png:compress})}
@@ -36,6 +103,7 @@ onmessage=async({data:{file,measureStock,reportWash,preview:makePreview,settings
    const start=performance.now()
    let restored
    if(file){
+     basePixels=null
      bitmap?.close()
      // Reject large PNGs before allocating their full bitmap.
      const head=new DataView(await file.slice(0,24).arrayBuffer())
@@ -77,14 +145,23 @@ onmessage=async({data:{file,measureStock,reportWash,preview:makePreview,settings
      return
    }
    thumb??=thumbnail(bitmap)
-   settings.profile=settings.custom||profileFor(settings.paperPreset)
-   const {rgb:auto,source,texture}=detectPaper(thumb,settings.profile)
-   if(texture){
-     // Bound the extra grain removal to the range of the calibrated stocks.
-     const grain={...settings.profile.grain,tone:[5+4*texture,13+5*texture],edge:[9+13*texture,17+25*texture]}
-     settings.profile={...settings.profile,grain}
-   }
    if(reportWash)postMessage({revision,washProgress:.4})
+   const s=resolveAdjustments(settings)
+   if(s.bypass?.includes('stock'))override=null
+   const key=cleanupKey(s,override)
+   const reuse=!file&&basePixels&&baseKey===key
+   const ctx=reuse?new OffscreenCanvas(rect[2],rect[3]).getContext('2d'):raster(bitmap,rect)
+   const original=file&&!exportOnly?ctx.canvas.transferToImageBitmap():null
+   if(original)ctx.drawImage(original,0,0)
+   const input=reuse?basePixels.result:read(ctx)
+   const {result,auto,source}=reuse?
+     {...basePixels,result:new ImageData(basePixels.result.data.slice(),input.width,input.height)}:
+     cleanPaper(input,s,override,()=>{if(reportWash)postMessage({revision,washProgress:.65})})
+   // Bound the extra RGBA cache and leave background workers transient.
+   if(!reuse&&message.interactive&&input.width*input.height<=8000000){
+     baseKey=key
+     basePixels={auto,source,result:new ImageData(result.data.slice(),result.width,result.height)}
+   }
    // Freeze suggestions on load so color edits never silently move a frame.
    let frames
    if(file && settings.framing && !settings.crop){
@@ -92,21 +169,15 @@ onmessage=async({data:{file,measureStock,reportWash,preview:makePreview,settings
      frames=suggestFrame(read(raw),auto)
      raw.canvas.width=1
    }
-   const ctx=raster(bitmap,rect)
-   const original=file&&!exportOnly?ctx.canvas.transferToImageBitmap():null
-   if(original)ctx.drawImage(original,0,0)
-   const input=read(ctx)
-   if(!override&&(settings.profile.adaptive||settings.profile.calibrated)){
-     const model=scanModel(thumb,auto,settings.profile,source)
-     settings.profile=model.profile
-     levelPaper(input,model,settings.paper,auto)
-   }
-   if(reportWash)postMessage({revision,washProgress:.65})
-   const result=processPixels(input,override||auto,settings)
-   if(settings.profile.fitted&&source==='scan'&&!override&&!settings.crop&&settings.paper){
-     adaptPigment(result,auto,localPaperTint(thumb,auto),settings.paper,input,thumb)
-   }
    if(frames)balanceFrame(frames,result)
+   let proxy
+   if(s.baseInk!=null&&needsGrade(s)){
+     if(!exportOnly){
+       ctx.putImageData(result,0,0)
+       proxy=read(raster(ctx.canvas,[0,0,result.width,result.height],640))
+     }
+     gradePixels(result,s)
+   }
    if(exportOnly){
      ctx.putImageData(result,0,0)
      const cleaned=ctx.canvas.transferToImageBitmap()
@@ -131,7 +202,7 @@ onmessage=async({data:{file,measureStock,reportWash,preview:makePreview,settings
      exported.close()
    }
    const cleaned=ctx.canvas.transferToImageBitmap()
-   postMessage({revision,frames,original,cleaned,mac,png,stats,auto,source,ms,rect},[original,cleaned,mac].filter(Boolean))
+   postMessage({revision,frames,original,cleaned,mac,png,stats,auto,source,ms,rect,proxy},[original,cleaned,mac,proxy?.data.buffer].filter(Boolean))
  }catch(e){postMessage({revision,error:e.message})}
 }
 

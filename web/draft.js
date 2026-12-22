@@ -71,9 +71,9 @@ async function saveDraft(){
    if(id!==draftId||!current||!batch.length)return
    const items=batch.map(item=>{
      item.fileKey??=Date.now()+':'+crypto.randomUUID()
-     const {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio}=item
+     const {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio,look}=item
      const state=item===current&&original&&frames?editState():item.state
-     return {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio,state}
+     return {label,fileKey,thumb,stock,generated,paperPreset,pendingRatio,look,state}
    })
    const meta={id,items,selected:batch.indexOf(current),expires:Date.now()+draftLife,
      panelOpen:!panel.hidden,section:editorBar.dataset.section,

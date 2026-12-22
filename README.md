@@ -16,6 +16,14 @@ The web directory is the editable source and can also be served directly over HT
 
 The editor processes files on your device. It uses IndexedDB to save one batch of originals and edit settings. Anyone using the same browser profile can reopen it. The editor checks expiry on startup and clears drafts older than 24 hours. Use the × above the artwork list and confirm to discard the batch. Removing the last artwork also clears the draft. Your original files stay untouched. Export before closing if storage is unavailable or you need permanent copies. Clearing site data also clears recovery and local preferences.
 
+## Adjustments
+
+Open the sliders icon above the scans. On a phone, open Edit and expand Adjustments. The paper controls affect cleanup. Light, color and mixer controls work on the cleaned image. The eye temporarily disables a group and the curved arrow resets it. Hold Shift while dragging for finer steps, double-click a slider to reset it, or type a value. Undo and redo are per artwork for the current editing session.
+
+Choose a swatch in Color mixer or pick a spot on the painting. A new pick replaces the sampled range. The six standard ranges retain their settings. The live preview is downsampled and estimates paper changes while you drag. The full-resolution result replaces it before Save becomes available.
+
+Copy and Paste transfer adjustments between scans. Apply to all keeps each scan’s paper profile, sample, framing and Whiteout marks. Use the plus beside Presets to save named adjustments or choose a default for new scans. Presets stay in local storage until deleted or browser site data is cleared. They contain settings only.
+
 ## Code map
 
 - app.js runs the editor. batch.js coordinates previews, background work and export.

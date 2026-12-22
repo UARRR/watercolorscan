@@ -41,7 +41,7 @@ function estimate({data:a,width:w,height:h}){
 }
 
 // ArchesPaperCleanup.swift, using a sliding box sum and four-connected seeds.
-function grain({data:a,width:w,height:h},out,paper,strength,config){
+function grain({data:a,width:w,height:h},out,paper,strength,config,texture=1,faint=0){
  const radius=max(2,min(24,floor(min(w,h)/180))), area=(2*radius+1)**2
  const columns=new Int32Array(w*3), mask=new Uint8Array(w*h), flags=new Uint8Array(w*h)
  function row(y,sign){
@@ -97,7 +97,7 @@ function grain({data:a,width:w,height:h},out,paper,strength,config){
  }
  const result=out.data
  for(let i=0;i<flags.length;i++){
-   let amount=strength*max(mask[i]/255,flags[i]&128?step((flags[i]&63)/63,.5,.8):0)
+   let amount=texture*max(mask[i]/255,flags[i]&128?step((flags[i]&63)/63,.5,.8):0)
    if(wash&&amount>0&&amount<1){
      const x=i%w,y=floor(i/w)
      const j=i*4,r=R-a[j],g=G-a[j+1],b=B-a[j+2]
@@ -108,7 +108,15 @@ function grain({data:a,width:w,height:h},out,paper,strength,config){
        amount*=1-config.recovery*wash.support[k]/255*step(color,3,7)*(1-step(r+g+b,60,100))
      }
    }
-   for(let j=i*4;j<i*4+3;j++)result[j]=round(result[j]+(255-result[j])*amount)
+   if(faint&&amount){
+     const j=i*4,r=R-a[j],g=G-a[j+1],b=B-a[j+2]
+     const color=step(max(r,g,b)-min(r,g,b),2,9)
+     amount-=faint*color*(faint>0?amount:1-amount)
+   }
+   for(let j=i*4;j<i*4+3;j++){
+     const target=255-(1-strength)*(255-paper[j-i*4])
+     result[j]=round(result[j]+(target-result[j])*amount)
+   }
  }
 }
 

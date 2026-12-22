@@ -15,7 +15,7 @@ function swapScan(next){
  if(hit)previousScan=null
  if(current?.result&&original&&cleaned&&!reference){
    releasePrevious()
-   if(original.width*original.height*12<=72*1024*1024){
+   if(original.width*original.height*16<=72*1024*1024){
      previousScan={item:current,worker,original,cleaned}
      worker=original=cleaned=null
    }
@@ -286,6 +286,7 @@ function applyPaper(key,all){
      if(previousScan?.item===item)releasePrevious()
      discardScreen(item)
      item.paperPreset=key
+     item.edits=null
      item.result=null
      item.skipped=false
      if(state){
@@ -306,7 +307,7 @@ function initialSettings(item){
  const sampleCase=samples.find(c=>c.id===item.id)
  const paperPreset=item.paperPreset||sampleCase?.settings.paperPreset||defaultProfile
  return {framing:true,paperPreset,custom:profileForItem(item,paperPreset),
-   ...Object.fromEntries(controls.map(([id,,,,value])=>[id,value/100]))}
+   color:1,warmth:.1,blue:0,baseInk:1,...(item.look||defaultLook())}
 }
 function stopBackground(){
  clearTimeout(backgroundTimer)
@@ -322,7 +323,7 @@ function scheduleBackground(){
 function keepPrepared(item,d,settings){
  if(!item.state)initialFrame(item,d,settings)
  const s=item.state
- item.result={png:d.png,auto:d.auto,source:d.source,ms:d.ms}
+ item.result={png:d.png,auto:d.auto,source:d.source,ms:d.ms,proxy:d.proxy}
  preparedPreview(item,d.cleaned,d.original)
 }
 function preparedPreview(item,image,before){
@@ -535,6 +536,7 @@ function drawStrip(){
  film.hidden=false
  film.classList.toggle('empty',empty)
  $('artCount').textContent=batch.length
+ $('applyLook').hidden=batch.length<2
  film.classList.toggle('single',batch.length===1)
  batch.forEach((item,index)=>{
    const button=item.button??=document.createElement('button')
@@ -561,6 +563,7 @@ function drawStrip(){
 }
 function startBatch(items,hash='',restore=false,selected=0){
  if(!restore)startDraft(items.every(i=>i.file))
+ for(const item of items)item.look??=restore?neutralLook():defaultLook()
  $('feedback').hidden=true
  $('feedback').querySelector('button').onclick=null
  if(!$('welcome').hidden){
@@ -590,6 +593,7 @@ function addItems(items){
  if(compactEditor.matches)setSection('')
  if(!batch.length)return startBatch(items,items.length===1&&items[0].id?'#'+items[0].id:'')
  batchHash=''
+ for(const item of items)item.look=defaultLook()
  batch.push(...items)
  drawStrip()
  analyzeImport(items)

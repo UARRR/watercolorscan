@@ -3,14 +3,150 @@ const $=id=>document.getElementById(id)
 for(const [id,p] of Object.entries(profiles)) $("preset").add(new Option(p.name,id))
 if(Object.keys(savedPapers).length)$('preset').add(new Option('Manage saved profiles…','manageSaved'))
 const labels={'pith-26':'Pith · 26','pith-27':'Pith · 27','pith-28':'Pith · 28','arches':'Arches · Grain & ink','transparent-margins':'Transparent margins','blues-neutral':'Blues · Neutral','blues-shifted':'Blues · Shifted','yellow-wash':'Yellow & pale washes'}
-const controls=[
- ['paper','Paper whitening',0,100,100],['color','Color intensity',0,150,100],
- ['warmth','Warmth',-100,100,10],['ink','Ink strength',0,150,100],
- ['blue','Blue hue',-50,50,0]
-]
 let cases=[],example,worker,original,mac,download,mode='alone',timer,reference,generation=0,revision=0
-for(const [id,title,min,max,value] of controls){
- $('sliders').insertAdjacentHTML('beforeend',`<label><span class="row">${title}<output id="${id}Val"></output></span><input id="${id}" type="range" min="${min}" max="${max}" value="${value}"></label>`)
+// Display units are percentages or signed points. Recipes use fractions so
+// old drafts and the worker can share the same paper and ink settings.
+const groups={
+ stock:['Paper',['paper','Paper whitening',0,100,100],['texture','Texture removal',0,200,100],['faint','Faint color recovery',-100,100,0]],
+ tone:['Light & contrast',['brightness','Brightness'],['contrast','Contrast'],['highlights','Highlights'],['shadows','Shadows'],['ink','Ink strength',0,200,100]],
+ pigment:['Color',['vibrance','Vibrance'],['saturation','Saturation'],['temperature','Temperature'],['tint','Tint']],
+ mixer:['Color mixer']
+}
+const controls=Object.values(groups).flatMap(([, ...rows])=>rows.map(([id,label,min=-100,max=100,value=0])=>[id,label,min,max,value]))
+const bandNames=['Red','Orange','Yellow','Green','Blue','Purple','Sampled']
+const bandColors=['#e25851','#ed923f','#edc849','#60ad77','#4789d8','#9e69ce']
+function freshBands(){
+ return [0,30,60,125,218,285].map((center,i)=>({center,width:[36,30,36,68,78,66][i],hue:0,saturation:0,lightness:0}))
+}
+const mixerControls=[['hue','Hue',-60,60,0],['mixSat','Saturation',-100,100,0],['lightness','Lightness',-100,100,0]]
+const sliders=[...controls,...mixerControls]
+let mixes=freshBands(),band=0,bypass=[],legacy={},copiedLook=null
+const icons={
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ reset:'M4 10a8 8 0 1 1 1 7 M4 4v6h6',
+ pick:'M14 7l4-4a2 2 0 0 1 3 3l-4 4 M11 5l8 8 M13 8 4 17v3h3l9-9 M3 21l1-1'
+}
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>'
+function sliderHTML([id,label,min,max,value]){
+ const unit=id==='hue'?'°':min===0?'%':''
+ return `<div class="adjustRow" style="--zero:${100*(value-min)/(max-min)}%">
+   <div class="row"><label for="${id}">${label}</label><span class="readout"><input id="${id}Val" aria-label="${label} value" type="number" step="1" min="${min}" max="${max}" value="${value}">${unit}</span></div>
+   <div class="rail"><input id="${id}" type="range" min="${min}" max="${max}" value="${value}"></div></div>`
+}
+for(const [id,[title,...rows]] of Object.entries(groups)){
+ const content=(id==='mixer'?mixerControls:rows.map(([key])=>controls.find(c=>c[0]===key))).map(sliderHTML).join('')
+ $('sliders').insertAdjacentHTML('beforeend',`<div class="adjustGroup" id="group-${id}">
+   <div class="groupHead">
+     <button type="button" class="fold" aria-expanded="${id==='stock'||id==='tone'}" aria-controls="body-${id}">${title}</button>
+     <button type="button" class="clearGroup" title="Reset ${title}" aria-label="Reset ${title}" hidden>${icon('reset')}</button>
+     <button type="button" class="eye" aria-label="Enable ${title}" title="Bypass ${title}" aria-pressed="true">${icon('eye')}</button>
+   </div>
+   <div id="body-${id}" ${id==='pigment'||id==='mixer'?'hidden':''}>
+    ${id==='mixer'?'<div id="swatches"></div><button type="button" id="pickColor">'+icon('pick')+'Pick from artwork</button>':''}
+    ${content}
+   </div>
+ </div>`)
+ const group=$('group-'+id),body=$('body-'+id)
+ const fold=group.querySelector('.fold')
+ fold.onclick=()=>{
+   body.hidden=!body.hidden
+   fold.setAttribute('aria-expanded',String(!body.hidden))
+   if(body.hidden&&picking)pickingMode(false)
+   if(!body.hidden)requestAnimationFrame(()=>{
+     const container=compactEditor.matches?$('toolDock'):$('adjustments')
+     if(group.getBoundingClientRect().bottom>container.getBoundingClientRect().bottom)
+       group.scrollIntoView({block:'nearest',behavior:reduceMotion.matches?'instant':'smooth'})
+   })
+ }
+ group.querySelector('.eye').onclick=()=>{
+   if(picking)pickingMode(false)
+   bypass=bypass.includes(id)?bypass.filter(key=>key!==id):[...bypass,id]
+   change()
+ }
+ group.querySelector('.clearGroup').onclick=()=>{
+   if(picking)pickingMode(false)
+   bypass=bypass.filter(key=>key!==id)
+   for(const [key] of rows)$(key).value=controls.find(c=>c[0]===key)[4]
+   if(id==='mixer'){mixes=freshBands();selectBand(0)}
+   if(id==='stock'){sample=null;$('locked').checked=false}
+   change()
+ }
+}
+$('body-stock').prepend($('sampling'),$('paperInfo'))
+$('group-stock').insertAdjacentHTML('afterend','<label class="protect"><input id="protect" type="checkbox" checked>Protect delicate washes</label>')
+$('controls').onsubmit=e=>e.preventDefault()
+for(const name of ['undo','redo'])$(name+'Color').append($(name+'Mark').firstElementChild.cloneNode(true))
+function selectBand(i){
+ band=i
+ $('swatches').replaceChildren()
+ mixes.forEach((m,index)=>{
+   const b=document.createElement('button')
+   b.type='button'
+   b.title=bandNames[index]
+   b.setAttribute('aria-label',bandNames[index])
+   b.setAttribute('aria-pressed',String(index===i))
+   b.style.setProperty('--swatch',bandColors[index]||'hsl('+m.center+' 60% 55%)')
+   b.onclick=()=>{selectBand(index);$('swatches').children[index].focus({preventScroll:true})}
+   $('swatches').append(b)
+ })
+ const m=mixes[i]
+ $('hue').value=m.hue
+ $('mixSat').value=Math.round(m.saturation*100)
+ $('lightness').value=Math.round(m.lightness*100)
+ $('body-mixer').style.setProperty('--h',m.center)
+ syncReadouts()
+}
+function syncReadouts(){
+ for(const [id] of sliders){
+   if(document.activeElement!==$(id+'Val'))$(id+'Val').value=$(id).value
+ }
+ for(const [i,b] of [...$('swatches').children].entries()){
+   const m=mixes[i]
+   b.classList.toggle('edited',!!(m.hue||m.saturation||m.lightness))
+ }
+}
+selectBand(0)
+function neutralLook(){
+ return {...Object.fromEntries(controls.map(([id,,,,value])=>[id,value/100])),mixes:freshBands(),protect:true,bypass:[]}
+}
+function lookFromSettings(settings){
+ const look=neutralLook()
+ for(const key of Object.keys(look))look[key]=settings[key]??look[key]
+ if(settings.baseInk==null)look.ink=1
+ return look
+}
+function legacySettings(s){
+ return {color:s.color??1,warmth:s.warmth??.1,blue:s.blue??0,baseInk:s.baseInk??s.ink??1}
+}
+function getLook(){
+ return {...Object.fromEntries(controls.map(([id])=>[id,Number($(id).value)/100])),
+   protect:$('protect').checked,mixes:mixes.map(m=>({...m})),bypass:[...bypass]}
+}
+function putLook(s){
+ for(const [id,,,,value] of controls)$(id).value=s[id]==null?value:Math.round(s[id]*100)
+ $('protect').checked=s.protect!==false
+ bypass=[...(s.bypass||[])]
+ mixes=(s.mixes||freshBands()).map(m=>({...m}))
+ selectBand(mixes[band]?band:0)
+}
+function calibrationDefaults(){
+ return {color:1,warmth:.1,blue:example?.settings.blues?.hue||0,baseInk:1}
+}
+function syncGroups(){
+ let changed=bypass.length>0||!$('protect').checked
+ for(const [id,[title,...rows]] of Object.entries(groups)){
+   const group=$('group-'+id),eye=group.querySelector('.eye'),off=bypass.includes(id)
+   const dirty=id==='mixer'?mixes.length>6||mixes.some(m=>m.hue||m.saturation||m.lightness):
+     rows.some(([key,,,,value=0])=>Number($(key).value)!==value)||(id==='stock'&&(sample||$('locked').checked))
+   changed||=!!dirty
+   group.querySelector('.clearGroup').hidden=!dirty&&!off
+   eye.setAttribute('aria-pressed',String(!off))
+   eye.title=(off?'Enable ':'Bypass ')+title
+   $('body-'+id).inert=off
+ }
+ syncReadouts()
+ $('applyLook').hidden=batch.length<2
+ return changed
 }
 let cleaned,frames,applied=null,drag=null
 const fullRect=()=>[0,0,original.width,original.height]
@@ -36,7 +172,7 @@ function updateFrame(){
  updateMoveTool()
  if(!original)return
  const [x,y,w,h]=sourceBox()
- for(const canvas of [$('right'),$('left')]){
+ for(const canvas of [$('right'),$('left'),$('quickLook')]){
    // A preset mats the free crop so discarded scanner edges stay hidden.
    const [l,t,a,b]=freeBox||fullRect()
    const pct=(n,total)=>Math.max(0,n)/total*100+'%'
@@ -252,19 +388,16 @@ function bindDrag(handle,side){
  }
 }
 const initialPaper=()=>example?.settings.paperPreset||defaultProfile
-const initialSlider=([id,,,,value])=>id==='blue'?Math.round((example?.settings.blues?.hue||0)*100):value
 function values(){
  $('preset').querySelector('[value="other"]').text=automaticLabel(current)
  $('preset').dataset.applied=$('preset').value
  $('paperLabel').textContent=$('preset').selectedOptions[0]?.text||''
  const settings={framing:!example?.paper,paperPreset:$('preset').value,crop:example?.settings.crop}
- $('reset').hidden=!sample&&!$('locked').checked&&settings.paperPreset===initialPaper()&&
-   controls.every(control=>Number($(control[0]).value)===initialSlider(control))
+ const changed=syncGroups()
+ $('reset').hidden=!changed&&!sample&&!$('locked').checked&&settings.paperPreset===initialPaper()&&
+   JSON.stringify(legacy)===JSON.stringify(calibrationDefaults())
  settings.custom=profileForItem(current,settings.paperPreset)
- for(const [id] of controls){
-   settings[id]=Number($(id).value)/100
-   $(id+'Val').value=$(id).value+'%'
- }
+ Object.assign(settings,legacy,getLook())
  return settings
 }
 let sample=null,picking=false,paperText=''
@@ -272,13 +405,16 @@ function pickingMode(active){
  if(active)$('sheet').classList.remove('peek')
  picking=active
  updateMoveTool()
- if(original && active)paint('left',original)
+ if(original && active===true)paint('left',original)
  if(original && !active && mode==='ref' && mac)paint('left',mac)
- $('sheet').classList.toggle('picking',active)
- $('sample').textContent=active?'Cancel':'Sample paper'
- $('paperInfo').textContent=active?'Tap blank paper on the original scan.':paperText
+ $('sheet').classList.toggle('picking',!!active)
+ $('sheet').classList.toggle('pickHue',active==='color')
+ $('pickColor').lastChild.textContent=active==='color'?'Tap a color · Cancel':'Pick from artwork'
+ $('sample').textContent=active===true?'Cancel':'Sample paper'
+ $('paperInfo').textContent=active===true?'Tap blank paper on the original scan.':paperText
 }
-$('sample').onclick=()=>pickingMode(!picking)
+$('pickColor').onclick=()=>pickingMode(picking==='color'?false:'color')
+$('sample').onclick=()=>pickingMode(picking!==true)
 $('clear').onclick=()=>{sample=null;pickingMode(false);change()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')pickingMode(false)})
 $('sheet').addEventListener('click',e=>{
@@ -289,7 +425,26 @@ $('sheet').addEventListener('click',e=>{
  const y=oy+(e.clientY-bounds.top)/bounds.height*h
  const [l,t,u,v]=freeBox||fullRect()
  if(x<Math.max(0,l)||y<Math.max(0,t)||x>=Math.min(original.width,l+u)||y>=Math.min(original.height,t+v)){
+   if(picking==='color')return feedback('Pick a painted area inside the artwork.')
    $('paperInfo').textContent='Sample the original paper inside the white margin.'
+   return
+ }
+ if(picking==='color'){
+   // Select in pre-adjustment hue space, even after rotating a color.
+   if(marks.some(([l,t,w,h])=>x>=l&&y>=t&&x<l+w&&y<t+h))return feedback('Pick a painted area.')
+   const im=rendered.proxy
+   let rgb
+   if(im){
+     const index=4*(Math.floor(y*im.height/original.height)*im.width+Math.floor(x*im.width/original.width))
+     rgb=im.data.slice(index,index+3)
+   }else rgb=$('right').getContext('2d').getImageData(Math.floor(x),Math.floor(y),1,1).data.slice(0,3)
+   const [r,g,b]=rgb,hi=Math.max(...rgb),d=hi-Math.min(...rgb)
+   if(d<5)return feedback('Try a spot with a little more color.')
+   const center=60*((6+(hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4))%6)
+   mixes[6]={center,width:32,hue:0,saturation:0,lightness:0}
+   selectBand(6)
+   pickingMode(false)
+   change()
    return
  }
  const size=Math.min(original.width,original.height,41)
@@ -315,15 +470,24 @@ function defaults(){
  pickingMode(false)
  $('preset').value=initialPaper()
  $('locked').checked=false
- for(const control of controls)$(control[0]).value=initialSlider(control)
+ legacy=calibrationDefaults()
+ putLook(neutralLook())
  values()
 }
 const viewport=$('viewport'),sheet=$('sheet')
 const settings=$('settings'),panel=$('detailsPanel')
 function setPanel(open,focus=true){
  if(!open&&picking)pickingMode(false)
- panel.inert=panel.hidden=!open
+ panel.hidden=!open
+ panel.inert=!open||!original
  settings.setAttribute('aria-expanded',String(open))
+ if(compactEditor.matches){
+   const dock=$('toolDock')
+   if(open&&focus)requestAnimationFrame(()=>{
+     if(!panel.hidden)dock.scrollTo({top:$('adjustments').offsetTop,behavior:reduceMotion.matches?'instant':'smooth'})
+   })
+   else dock.scrollTop=0
+ }
  if(!open&&focus)settings.focus({preventScroll:true})
 }
 settings.onclick=()=>setPanel(panel.hidden)
@@ -867,6 +1031,8 @@ function done({data:d}){
  }
  if(d.washProgress!=null){washPal(d.washProgress);return}
  if(d.error){scanFailed(d.error);return}
+ closeProof()
+ $('editActions').classList.remove('updating')
  if(current)setProblem(current,'')
  clearScreen()
  if(d.original){
@@ -876,8 +1042,8 @@ function done({data:d}){
    if(!restoreComposition()&&frames)applyRatio()
  }
  const locked=$('locked').checked
- const rgb=sample||(locked?example.paper:d.auto)
- const method=sample?'Your sample':locked?'Mac estimate':d.source==='uncertain'?'Little bare paper detected. Sample a blank patch if possible':d.source==='profile'?'Little bare paper detected. Using the profile reference':'Detected paper'
+ const rgb=bypass.includes('stock')?d.auto:sample||(locked?example.paper:d.auto)
+ const method=sample&&!bypass.includes('stock')?'Your sample':locked?'Mac estimate':d.source==='uncertain'?'Little bare paper detected. Sample a blank patch if possible':d.source==='profile'?'Little bare paper detected. Using the profile reference':'Detected paper'
  paperText=method+' · RGB '+rgb.join(' ')
  $('paperInfo').textContent=paperText
  $('swatch').style.background='rgb('+rgb.join(',')+')'
@@ -892,7 +1058,14 @@ function done({data:d}){
  fit();show(mode)
  updateFrame()
  download=d.png
- if(current)current.result={png:d.png,auto:d.auto,source:d.source,ms:d.ms,stats:d.stats}
+ rendered={proxy:d.proxy,auto:d.auto,settings:values(),override:bypass.includes('stock')?null:paperOverride()}
+ if(current){
+   current.result={png:d.png,auto:d.auto,source:d.source,ms:d.ms,stats:d.stats,proxy:d.proxy}
+   current.edits??={past:[],future:[],now:recipe()}
+   syncPreset()
+   colorActions()
+ }
+ panel.inert=panel.hidden
  $('report').hidden=!d.stats
  if(d.stats){
    const {mae,n,over5}=d.stats
@@ -910,21 +1083,197 @@ function done({data:d}){
  }else refreshThumb()
  scheduleBackground()
 }
-function render(file){
- status('Cleaning scan…',true)
- worker.postMessage({revision,reportWash:true,file,reference,settings:values(),override:sample||($('locked').checked?example.paper:null)})
+// The small preview is a separate layer. Neither the export canvas nor the
+// draft ever receives its pixels. Keep only the newest queued pointer sample.
+let proofWorker,waitingProof,proofBusy=false,rendered,liveFrame,editingSlider
+function closeProof(){
+ cancelAnimationFrame(liveFrame)
+ proofWorker?.terminate()
+ proofWorker=waitingProof=null
+ proofBusy=false
+ $('quickLook').hidden=true
 }
-function change(){
- if(!original)return
- // A pending slider edit must invalidate the previous PNG before debounce.
- if(current)current.result=null
- values()
+function smallImage(source){
+ const c=document.createElement('canvas'),k=Math.min(1,640/Math.max(source.width,source.height))
+ c.width=Math.max(1,Math.round(source.width*k));c.height=Math.max(1,Math.round(source.height*k))
+ const ctx=c.getContext('2d',{willReadFrequently:true})
+ ctx.drawImage(source,0,0,c.width,c.height)
+ return ctx.getImageData(0,0,c.width,c.height)
+}
+function sendProof(){
+ if(!waitingProof||proofBusy)return
+ const task=waitingProof
+ waitingProof=null
+ if(!proofWorker){
+   proofWorker=new Worker('worker.js')
+   proofWorker.postMessage({proof:true,init:true,auto:rendered.auto,raw:smallImage(original),
+     base:rendered.proxy||smallImage(cleaned),settings:rendered.settings,override:rendered.override})
+   proofWorker.onerror=closeProof
+   proofWorker.onmessage=({data})=>{
+     proofBusy=false
+     if(data.preview){
+       const c=$('quickLook'),im=data.preview
+       c.width=im.width;c.height=im.height
+       const ctx=c.getContext('2d')
+       ctx.putImageData(im,0,0)
+       ctx.scale(im.width/original.width,im.height/original.height)
+       ctx.fillStyle='white'
+       for(const rect of marks)ctx.fillRect(...rect)
+       c.hidden=false
+     }
+     sendProof()
+   }
+ }
+ proofBusy=true
+ proofWorker.postMessage(task)
+}
+function paperOverride(){
+ return sample||($('locked').checked?example.paper:null)
+}
+function render(file){
+ if(file)status('Cleaning scan…',true)
+ worker.postMessage({revision,reportWash:!!file,file,reference,settings:values(),override:paperOverride(),interactive:true})
+}
+function recipe(){
+ return {look:getLook(),legacy:{...legacy},preset:$('preset').value,sample,locked:$('locked').checked}
+}
+function colorActions(){
+ const h=current?.edits
+ $('undoColor').disabled=!h?.past.length
+ $('redoColor').disabled=!h?.future.length
+ $('pasteLook').disabled=!copiedLook
+}
+function recordEdit(key){
+ const h=current.edits
+ const next=recipe()
+ if(JSON.stringify(h.now)===JSON.stringify(next))return
+ if(!key||key!==h.key){
+   h.past.push(h.now)
+   if(h.past.length>60)h.past.shift()
+ }
+ h.key=key
+ h.now=next
+ h.future=[]
+ colorActions()
+}
+function replay(redo){
+ if(!current?.edits||!original||marking||editingSlider)return
+ const h=current.edits,src=redo?h.future:h.past
+ if(!src.length)return
+ const dest=redo?h.past:h.future
+ dest.push(h.now)
+ const entry=h.now=src.pop()
+ h.key=null
+ legacy={...entry.legacy}
+ $('preset').value=entry.preset
+ if(!$('preset').value)$('preset').value=initialPaper()
+ sample=entry.sample
+ $('locked').checked=entry.locked
+ putLook(entry.look)
+ colorActions()
+ change(null,true)
+}
+$('undoColor').onclick=()=>replay(false)
+$('redoColor').onclick=()=>replay(true)
+document.addEventListener('keydown',e=>{
+ if(!marking&&original&&!document.querySelector('dialog[open]')&&(e.metaKey||e.ctrlKey)&&
+    e.key.toLowerCase()==='z'&&!e.target.closest('input[type=number],input[type=text],textarea')){
+   e.preventDefault()
+   replay(e.shiftKey)
+ }
+})
+function change(key=null,replaying=false){
+ if(!original||!current?.edits)return
+ if(picking)pickingMode(false)
+ if(!replaying)recordEdit(key)
+ syncPreset()
+ current.result=null
+ discardScreen(current)
+ const settings=values()
  revision++
  clearTimeout(timer)
- status('Updating…',true)
- timer=setTimeout(()=>render(),170)
+ status('Updating…')
+ $('busy').hidden=true
+ $('editActions').classList.add('updating')
+ scheduleDraft()
+ waitingProof={proof:true,revision,settings}
+ cancelAnimationFrame(liveFrame)
+ if(settings.paperPreset===rendered.settings.paperPreset&&
+    JSON.stringify(paperOverride())===JSON.stringify(rendered.override))liveFrame=requestAnimationFrame(sendProof)
+ else closeProof()
+ if(!editingSlider)timer=setTimeout(()=>render(),key?175:20)
 }
-$('controls').oninput=change
+function updateSlider(id){
+ const m=mixes[band],v=Number($(id).value)
+ if(id==='hue')m.hue=v
+ if(id==='mixSat')m.saturation=v/100
+ if(id==='lightness')m.lightness=v/100
+ change(id+':'+band)
+}
+function finishSlider(){
+ if(current?.edits)current.edits.key=null
+ if(editingSlider&&current&&!current.result&&original){
+   clearTimeout(timer)
+   timer=setTimeout(()=>render(),0)
+ }
+ editingSlider=null
+}
+for(const [id,,min,max,initial] of sliders){
+ const range=$(id),number=$(id+'Val')
+ let fine
+ range.title='Double-click to reset. Hold Shift while dragging for finer steps.'
+ range.oninput=()=>updateSlider(id)
+ range.onchange=()=>{if(current?.edits)current.edits.key=null}
+ range.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return
+   editingSlider=id
+   if(e.shiftKey){
+     e.preventDefault()
+     range.setPointerCapture(e.pointerId)
+     fine={x:e.clientX,value:Number(range.value)}
+   }
+ }
+ range.onpointermove=e=>{
+   if(!fine)return
+   range.value=fine.value+(e.clientX-fine.x)*(max-min)/range.clientWidth/10
+   updateSlider(id)
+ }
+ range.onlostpointercapture=range.onpointercancel=range.onpointerup=()=>{
+   fine=null
+   if(editingSlider===id)finishSlider()
+ }
+ range.ondblclick=()=>{
+   range.value=initial
+   updateSlider(id)
+   finishSlider()
+ }
+ number.onfocus=()=>number.select()
+ number.oninput=()=>{
+   if(!number.value||!number.validity.valid)return
+   range.value=number.value
+   updateSlider(id)
+ }
+ number.onkeydown=e=>{
+   if(e.key==='Enter'||e.key==='Escape'){
+     e.preventDefault()
+     if(e.key==='Escape')number.value=range.value
+     number.blur()
+   }
+ }
+ number.onblur=()=>{
+   if(number.value&&Number(number.value)!==Number(range.value)){
+     range.value=number.value
+     updateSlider(id)
+   }
+   number.value=range.value
+   finishSlider()
+ }
+}
+// Native range inputs may release the mouse outside the control.
+for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,()=>{
+ if(editingSlider)finishSlider()
+})
+$('protect').onchange=()=>change()
 $('locked').onchange=()=>{sample=null;change()}
 $('reset').onclick=()=>{defaults();change()}
 async function get(path,signal){
@@ -942,6 +1291,9 @@ async function load(id,file,item=null,cached=null){
  clearImport()
  if(!item)clearBatch()
  if(batchDialog.open)closeBatch()
+ closeProof()
+ rendered=editingSlider=null
+ panel.inert=true
  const token=++generation
  revision++
  clearTimeout(timer)
@@ -983,12 +1335,15 @@ async function load(id,file,item=null,cached=null){
  trackpad=pinch=null;splitStart=null;ignoreTap=false
  defaults()
  const state=item?.state
+ if(!state){putLook(item?.look||defaultLook());values()}
  if(!state&&item?.paperPreset){$('preset').value=item.paperPreset;values()}
  if(state){
    sample=state.sample
    $('locked').checked=state.locked
    $('preset').value=state.settings.paperPreset
-   for(const [id] of controls)$(id).value=Math.round(state.settings[id]*100)
+   const saved=state.settings
+   legacy=legacySettings(saved)
+   putLook(lookFromSettings(saved))
    values()
  }
  setSplit(state?.split??44)
@@ -1117,4 +1472,130 @@ function showEmptyEditor(){
  $('compare').checked=false
  settings.disabled=$('save').disabled=$('compare').disabled=$('moveTool').disabled=$('whiteout').disabled=true
  drawStrip()
+}
+
+// Saved looks contain only numeric adjustments, never source pixels, a
+// sampled paper color, a paper profile, composition or Whiteout selections.
+const looksKey='watercolorscan.looks.v1'
+let lookBook={items:[],defaultName:null}
+try{
+ const saved=JSON.parse(localStorage.getItem(looksKey))
+ if(Array.isArray(saved?.items)&&saved.items.every(x=>typeof x.name==='string'&&Array.isArray(x.look?.mixes)&&x.look.mixes.length>=6))
+   lookBook=saved
+}catch{/* Storage may be disabled. Editing still works. */}
+function defaultLook(){
+ return lookBook.items.find(p=>p.name===lookBook.defaultName)?.look||neutralLook()
+}
+function saveBook(next){
+ try{
+   localStorage.setItem(looksKey,JSON.stringify(next))
+   lookBook=next
+   listLooks()
+   return true
+ }catch{
+   $('lookForm').querySelector('p').textContent='This browser couldn’t save presets. Check your storage settings.'
+   return false
+ }
+}
+function syncPreset(){
+ const json=JSON.stringify(getLook())
+ const selected=lookBook.items.findIndex(p=>JSON.stringify(p.look)===json)
+ $('looks').value=selected<0?'':String(selected)
+}
+function listLooks(){
+ const select=$('looks')
+ select.replaceChildren(new Option('Presets…',''),new Option('Original cleanup','neutral'))
+ select.options[0].disabled=true
+ $('savedLooks').replaceChildren()
+ for(const [index,item] of lookBook.items.entries()){
+   const active=item.name===lookBook.defaultName
+   select.add(new Option(item.name+(active?' · Default':''),String(index)))
+   const row=document.createElement('div'),label=document.createElement('label')
+   const toggle=document.createElement('input'),remove=document.createElement('button')
+   toggle.type='checkbox'
+   toggle.checked=active
+   toggle.onchange=()=>{
+     if(!saveBook({...lookBook,defaultName:toggle.checked?item.name:null}))toggle.checked=active
+   }
+   label.append(toggle,item.name)
+   remove.type='button'
+   remove.textContent='Delete'
+   remove.onclick=()=>{
+     if(confirm('Delete “'+item.name+'” from this browser?'))
+       saveBook({defaultName:active?null:lookBook.defaultName,items:lookBook.items.filter(p=>p!==item)})
+   }
+   row.className='row'
+   row.append(label,remove)
+   $('savedLooks').append(row)
+ }
+ syncPreset()
+ if(lookBook.items.length)$('savedLooks').insertAdjacentHTML('afterbegin','<strong>Default for new scans</strong>')
+}
+listLooks()
+$('manageLooks').onclick=()=>{
+ $('lookName').value=''
+ $('lookForm').querySelector('p').textContent='Saved in this browser. Each scan keeps its paper profile, sample, crop and Whiteout marks.'
+ $('lookDialog').showModal()
+ $('lookName').focus()
+}
+$('lookForm').querySelector('[value=close]').onclick=()=>$('lookDialog').close()
+$('lookForm').onsubmit=e=>{
+ e.preventDefault()
+ const name=$('lookName').value.trim()
+ if(!name)return
+ const items=lookBook.items.filter(item=>item.name!==name)
+ if(items.length!==lookBook.items.length&&!confirm('Replace “'+name+'”?'))return
+ items.push({name,look:getLook()})
+ if(saveBook({...lookBook,items})){
+   $('lookName').value=''
+   $('lookForm').querySelector('p').textContent='Saved. Check a preset below to use it on new scans.'
+ }
+}
+$('looks').onchange=e=>{
+ const value=e.target.value
+ putLook(value==='neutral'?neutralLook():lookBook.items[Number(value)].look)
+ e.target.value=''
+ change()
+}
+$('copyLook').onclick=()=>{
+ copiedLook=getLook()
+ colorActions()
+ feedback('Adjustments copied. Choose another scan and paste.')
+}
+$('pasteLook').onclick=()=>{
+ if(copiedLook){putLook(copiedLook);change()}
+}
+$('applyLook').onclick=()=>{
+ const others=batch.length===2?'the other artwork':'the other '+(batch.length-1)+' artworks'
+ if(!confirm('Replace adjustments on '+others+'? Paper profiles, samples, crops and Whiteout marks will stay as they are.'))return
+ stopBackground()
+ releasePrevious()
+ const look=getLook()
+ for(const item of batch){
+   if(item===current)continue
+   discardScreen(item)
+   item.result=null
+   item.previewed=false
+   // Include unvisited scans in per-artwork undo, even before their
+   // background render has finished.
+   const prior=item.state?.settings||initialSettings(item)
+   item.edits??={past:[],future:[],now:{
+     look:lookFromSettings(prior),legacy:legacySettings(prior),preset:prior.paperPreset,
+     sample:item.state?.sample??null,locked:item.state?.locked??false
+   }}
+   item.look=look
+   if(item.state){
+     const old=item.state.settings
+     if(old.baseInk==null)old.baseInk=old.ink
+     Object.assign(old,look)
+   }
+   item.edits.past.push(item.edits.now)
+   if(item.edits.past.length>60)item.edits.past.shift()
+   item.edits.now={...item.edits.now,look}
+   item.edits.future=[]
+   item.edits.key=null
+ }
+ scheduleDraft()
+ scheduleBackground()
+ feedback('Adjustments applied to all '+batch.length+' artworks.')
 }

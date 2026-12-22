@@ -85,9 +85,9 @@
  nav button:hover,#views label:hover,#closeBatch:hover,.exportAction.secondary:hover,#moreDownloads:hover,
  #moreDownloads[aria-expanded=true],#moreDownloads:not([hidden])+#downloadBatch:hover,#calibration button:hover{background:var(--hover)}
  #paperRequest p,#paperRequest small,#calibration p{color:var(--copy)}
- #save,#markTools #finishMarks,#draftRequest,.exportAction:not(.secondary),#busy:not(.working),
+ #save,#markTools #finishMarks,.exportAction:not(.secondary),#busy:not(.working),
  #retryScan,#retryFile{background:var(--ink);color:var(--page)}
- #save:hover,.exportAction:not(.secondary):hover,#draftRequest:hover,#markTools #finishMarks{background:var(--accent)}
+ #save:hover,.exportAction:not(.secondary):hover,#markTools #finishMarks{background:var(--accent)}
  #save:focus-visible,#finishMarks:focus-visible{outline-color:var(--page)}
  #moreDownloads:not([hidden])+#downloadBatch{color:var(--ink);background:var(--field);box-shadow:var(--shadow)}
  #progressArt{background:radial-gradient(ellipse at 50% 35%,#424650,#2b2d33 68%,#25262b)}

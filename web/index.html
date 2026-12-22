@@ -93,12 +93,22 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
   </div>
 <aside id="adjustments" aria-label="Adjustments">
   <div class="row panelTitle">
-    <strong class="colorTitle">Fine-tune colors</strong>
-    <button id="settings" title="Fine-tune colors" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span>Fine-tune colors</span></button>
-    <button type="button" id="reset" hidden title="Reset paper and color adjustments">Reset</button>
+    <strong class="colorTitle">Adjustments</strong>
+    <button id="settings" title="Adjustments" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span>Adjustments</span></button>
+    <button type="button" id="reset" hidden title="Reset all adjustments">Reset</button>
   </div>
   <div id="detailsPanel" hidden>
 
+  <div id="lookBar">
+    <div class="choice"><select id="looks" aria-label="Apply a preset"></select></div>
+    <button id="manageLooks" title="Save or manage presets" aria-label="Save or manage presets"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="editActions">
+    <button id="undoColor" title="Undo adjustment" aria-label="Undo adjustment"></button>
+    <button id="redoColor" title="Redo adjustment" aria-label="Redo adjustment"></button>
+    <button id="copyLook">Copy</button>
+    <button id="pasteLook" disabled>Paste</button>
+  </div>
   <form id="controls">
     <div id="sampling" hidden>
       <span id="swatch"></span><button type="button" id="sample">Sample paper</button>
@@ -107,6 +117,7 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
     <p id="paperInfo" role="status"></p>
     <div id="sliders"></div>
   </form>
+  <button id="applyLook" hidden>Apply to all artworks</button>
   <div id="report" hidden>
     <div class="row"><strong>Mac comparison</strong><span id="time"></span></div>
     <p id="metrics"></p>
@@ -116,6 +127,15 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
 </aside>
   </div>
 </header>
+<dialog id="lookDialog" aria-labelledby="lookTitle">
+  <form method="dialog" id="lookForm">
+    <div class="row"><h2 id="lookTitle">Presets</h2><button value="close" type="button" aria-label="Close presets">×</button></div>
+    <label for="lookName">Save these adjustments as</label>
+    <div class="row"><input id="lookName" maxlength="48" autocomplete="off" placeholder="My watercolors" required><button>Save</button></div>
+    <p>Saved in this browser. Paper types, sampled paper colors, crops and Whiteout marks stay with each artwork.</p>
+    <div id="savedLooks"></div>
+  </form>
+</dialog>
 <dialog id="calibration" aria-labelledby="calTitle">
   <div class="calTop">
     <h2 id="calTitle">Saved profiles</h2>
@@ -241,7 +261,7 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
       </div>
     </div>
     <div id="sheet" hidden>
-      <div id="imageClip" role="group" aria-label="Artwork"><canvas id="right"></canvas><div id="comparison"><canvas id="left"></canvas></div></div>
+      <div id="imageClip" role="group" aria-label="Artwork"><canvas id="right"></canvas><canvas id="quickLook" hidden aria-hidden="true"></canvas><div id="comparison"><canvas id="left"></canvas></div></div>
       <div id="markSurface" hidden><canvas id="pendingMark" width="1" height="1" hidden></canvas></div>
       <div id="grips" hidden></div>
       <div id="divider" aria-hidden="true"><b id="splitHandle">‹ ›</b></div>

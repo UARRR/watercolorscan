@@ -39,7 +39,15 @@ function correct(input,paper,s){
  const profile=s.profile, useRelative=profile.colorModel==='relative'
  const d=input.map((x,i)=>max(0,paper[i]-x)/100)
  const [r,g,b]=d, mean=(r+g+b)/3, chroma=span(d)
- const detail=max(step(mean,...profile.tone),step(chroma,...profile.chroma))
+ let detail=max(step(mean,...profile.tone),step(chroma,...profile.chroma))
+ // At lower texture removal, also retain fine neutral variations that
+ // would otherwise disappear before the optional grain pass.
+ if(s.texture<1)detail+=(1-detail)*(1-s.texture)*(1-step(chroma,.02,.08))
+ // Change the threshold only for weak, chromatic marks.
+ if(s.faint){
+   const evidence=step(chroma,.012,.08)*(1-step(mean,.09,.28))
+   detail+=evidence*s.faint*(s.faint>0?1-detail:detail)
+ }
  const ink=(1-step(chroma,.06,.45))*step(mean,.5,1.65)*s.ink
  const gain=100*(1-s.paper*(1-detail))*(1+profile.inkGain*ink)
  // Inferred contrast is least reliable at the paper boundary. Keep
@@ -83,7 +91,9 @@ function correct(input,paper,s){
 // Cache repeated 24-bit colors. Keep the table bounded for noisy scans.
 function processPixels(image,paper,s){
  const a=image.data, keys=new Uint32Array(1<<18), values=new Uint32Array(keys.length)
- const out=s.profile.grain?new ImageData(image.width,image.height):image
+ const amount=s.texture??1
+ const config=s.profile.grain|| (amount>1?{tone:[5,13],chroma:[2.5,6],edge:[9,17]}:null)
+ const out=config?new ImageData(image.width,image.height):image
  const pixels=new Uint32Array(out.data.buffer)
  for(let i=0;i<a.length;i+=4){
    const key=1+(a[i]<<16)+(a[i+1]<<8)+a[i+2], slot=Math.imul(key,0x9e3779b1)>>>14
@@ -94,6 +104,101 @@ function processPixels(image,paper,s){
    }
    pixels[i/4]=values[slot]
  }
- if(out!==image && s.paper)grain(image,out,paper,s.paper,s.profile.grain)
+ if(config&&amount){
+   const scale=max(0,amount-1)
+   const mask=scale?{...config,tone:config.tone.map(n=>n*(1+.6*scale)),edge:config.edge.map(n=>n*(1+.5*scale))}:config
+   grain(image,out,paper,s.paper,mask,s.profile.grain?min(amount,1):scale,s.faint||0)
+ }
  return out
+}
+
+// Older drafts can still carry calibration overrides. New edits operate on the
+// calibrated pixels and never change the fitted density or the paper profile.
+function resolveAdjustments(s){
+ const off=s.bypass||[]
+ const active={...s}
+ if(off.includes('stock'))Object.assign(active,{paper:1,texture:1,faint:0})
+ if(off.includes('tone'))Object.assign(active,{brightness:0,contrast:0,highlights:0,shadows:0,ink:1})
+ if(off.includes('pigment'))Object.assign(active,{vibrance:0,saturation:0,temperature:0,tint:0})
+ if(off.includes('mixer'))active.mixes=[]
+ return active
+}
+function cleanupKey(s,override){
+ return JSON.stringify([s.paperPreset,s.paper,s.texture,s.faint,s.color,s.warmth,s.blue,s.baseInk,override])
+}
+function needsGrade(s){
+ return s.brightness||s.contrast||s.shadows||s.highlights||s.temperature||s.tint||
+   s.vibrance||s.saturation||s.ink!==1||s.mixes?.some(m=>m.hue||m.saturation||m.lightness)
+}
+
+// Keep the neutral axis separate from the pigment. A smooth roll-off at both
+// ends preserves gradients and keeps paper white, even under strong contrast.
+function gradePixels(image,s){
+ if(!needsGrade(s))return image
+ const a=image.data
+ const bands=(s.mixes||[]).filter(m=>m.hue||m.saturation||m.lightness)
+ const {brightness=0,contrast=0,shadows=0,highlights=0,temperature=0,tint=0,
+   vibrance=0,saturation=0,ink=1,protect=true}=s
+ // Precompute the tone response at quarter-level intervals.
+ const curve=new Float32Array(1021),inkCurve=new Float32Array(1021)
+ const expose=(x,v)=>x/(x+(1-x)*Math.exp(-v))
+ function tone(l,amount){
+   // Each exposure is monotone across the slider range. Apply them
+   // sequentially so stacked negative slopes cannot reverse the ramp.
+   let x=l/255
+   x=expose(x,amount*1.65*(1-x)**2)
+   x=expose(x,1.8*(shadows*(1-x)**2+highlights*x*x))
+   const y=255*expose(x,brightness*1.25+contrast*(2*x-1)*1.75)
+   if(!protect)return y
+   const depth=255-l
+   if(y<=l)return l+(y-l)*step(depth,3,48)
+   // Cap positive lift with an increasing shoulder, instead of fading
+   // a brightened pixel back towards a darker neighbor near paper white.
+   const t=max(0,depth-4)
+   return min(y,l+.94*t*t/(t+25))
+ }
+ for(let i=0;i<curve.length;i++){
+   curve[i]=tone(i/4,0)
+   inkCurve[i]=ink===1?curve[i]:tone(i/4,1-ink)
+ }
+ for(let i=0;i<a.length;i+=4){
+   let r=a[i],g=a[i+1],b=a[i+2]
+   const high=max(r,g,b),low=min(r,g,b),chroma=high-low
+   if(low===255||!high)continue
+   const l=(r+2*g+b)*.25
+   const weight=protect?step(255-low,2,48):1
+   const pigment=step(chroma,1,16)
+   const neutral=1-step(chroma,5,50)
+   let sat=1+saturation,lum=curve[l*4]+neutral*(inkCurve[l*4]-curve[l*4])
+   if(bands.length&&chroma){
+     const angle=((high===r?(g-b)/chroma:high===g?(b-r)/chroma+2:(r-g)/chroma+4)+6)%6*60
+     let turn=0,shift=0,mult=1
+     for(const band of bands){
+       const diff=abs(angle-band.center)
+       const w=pigment*(1-step(min(diff,360-diff),0,band.width))
+       turn+=w*band.hue
+       shift+=w*band.lightness
+       mult*=1+w*band.saturation
+     }
+     // Preserve the channel range during rotation. Avoid allocating
+     // temporary RGB arrays in the interactive mixer.
+     if(turn){
+       const h=((angle+turn+360)%360)/60
+       const x=low+chroma*(1-abs(h%2-1))
+       r=h<1||h>=5?high:h<2||h>=4?x:low
+       g=h>=1&&h<3?high:h<4?x:low
+       b=h>=3&&h<5?high:h>=2?x:low
+     }
+     sat*=mult
+     lum+=weight*shift*lum*(255-lum)/255
+   }
+   sat*=1+vibrance*(1-step(chroma,15,192))
+   const pivot=(r+2*g+b)*.25, warmth=pigment*temperature*30, cast=pigment*tint*19
+   const dr=(r-pivot)*sat+warmth+cast,dg=(g-pivot)*sat-cast,db=(b-pivot)*sat-warmth+cast
+   const gamut=min(1,(255-lum)/max(.001,dr,dg,db),lum/max(.001,-dr,-dg,-db))
+   a[i]=lum+weight*gamut*dr+(1-weight)*(a[i]-l)
+   a[i+1]=lum+weight*gamut*dg+(1-weight)*(a[i+1]-l)
+   a[i+2]=lum+weight*gamut*db+(1-weight)*(a[i+2]-l)
+ }
+ return image
 }

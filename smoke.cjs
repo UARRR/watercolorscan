@@ -38,6 +38,50 @@ async function test(engine){
   await p.reload()
   await p.waitForSelector('#save:enabled')
   assert.deepEqual(await p.evaluate(()=>[batch.length,current.label]),[2,'two'])
+  // Use a clean scan as a reference. Check full-size pixels independently
+  // of the provisional drag layer and the optional PNG compression pass.
+  const ready=()=>p.waitForSelector('#save:enabled')
+  const pixels=()=>p.evaluate(()=>{
+   const c=$('right')
+   const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data
+   return [a[0],a[1],a[2],...a.slice(4*(320*c.width+175),4*(320*c.width+175)+3)]
+  })
+  const before=await pixels()
+  await p.click('#settings')
+  await p.fill('#contrastVal','55')
+  await p.press('#contrastVal','Enter')
+  await ready()
+  const after=await pixels()
+  assert.deepEqual(after.slice(0,3),[255,255,255])
+  assert.notDeepEqual(after,before)
+  await p.click('#undoColor')
+  await ready()
+  assert.deepEqual(await pixels(),before)
+  await p.click('#redoColor')
+  await ready()
+  assert.deepEqual(await pixels(),after)
+  await p.click('#group-tone .eye')
+  await ready()
+  assert.deepEqual(await pixels(),before)
+  await p.click('#group-tone .eye')
+  await ready()
+  await p.click('#applyLook')
+  await p.waitForFunction(()=>batch[0].result)
+  assert(await p.evaluate(async()=>{
+    const decode=async blob=>{
+      const im=await createImageBitmap(blob)
+      const c=document.createElement('canvas')
+      c.width=im.width;c.height=im.height
+      const ctx=c.getContext('2d')
+      ctx.drawImage(im,0,0)
+      im.close()
+      return ctx.getImageData(0,0,c.width,c.height).data
+    }
+    const a=await decode(await exportComposition())
+    const b=await decode(await renderItem(batch[0],new AbortController().signal))
+    return a.length===b.length&&a.every((v,i)=>v===b[i])
+  }))
+  await p.click('#settings')
   await p.click('#compare')
   assert(await p.isVisible('#split'))
   await p.click('#moveTool')
