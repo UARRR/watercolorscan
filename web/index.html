@@ -51,9 +51,11 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
 
   <input hidden type="file" multiple id="file" accept="image/png,image/jpeg,image/webp,image/tiff,.tif,.tiff">
   <div id="film" hidden>
+    <div class="row" id="sidebarActions">
     <button id="discardDraft" type="button" aria-label="Discard draft" title="Discard draft">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
+    </div>
     <div id="thumbs" role="group" aria-label="Scans"></div>
     <button class="slot" id="addScans" title="Add scans" aria-label="Add scans">+</button>
   </div>
@@ -69,8 +71,10 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
       <select id="preset"></select>
     </div>
   </div>
-  <nav aria-label="Image tools">
-    <label id="framing" class="choice" hidden title="Aspect ratio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v13a2 2 0 0 0 2 2h13M3 6h13a2 2 0 0 1 2 2v13"/></svg><span id="ratioLabel"></span>
+  <div id="ratioField">
+    <label for="ratio">Aspect ratio</label>
+    <div id="framing" class="paperChoice choice" hidden>
+      <span id="ratioLabel" aria-hidden="true"></span>
       <select id="ratio" aria-label="Aspect ratio">
         <option value="free">Free</option>
         <option value="original">Original scan</option>
@@ -85,22 +89,12 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
         <option value="3:2">3:2 · Landscape</option>
         <option value="16:9">16:9 · Widescreen</option>
       </select>
-    </label>
-
-    <div id="views">
-      <label title="Compare with the original"><input id="compare" type="checkbox" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4"/></svg>Compare</label>
-      <button id="ref" aria-pressed="false" hidden>Mac app</button>
     </div>
-    <button id="whiteout" title="Whiteout" disabled><svg viewBox="0 0 24 24"><path d="M3 15 14 4q1-1 2 0l5 5q1 1 0 2L11 21H8l-5-5Z M8 10l7 7M10 21h11"/></svg>Whiteout</button>
-    <div id="markTools" hidden>
-      <button id="undoMark" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-3"/></svg></button><button id="redoMark" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l6 6-6 6M21 10H9a5 5 0 0 0 0 10h3"/></svg></button>
-      <button id="fitView" title="Fit editing view" aria-label="Fit editing view" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M7 8h10v8H7z"/></svg></button>
-      <button id="finishMarks" title="Done" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
-    </div>
-  </nav>
+  </div>
 <aside id="adjustments" aria-label="Adjustments">
   <div class="row panelTitle">
-    <button id="settings" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg>Detail editing</button>
+    <strong class="colorTitle">Fine-tune colors</strong>
+    <button id="settings" title="Fine-tune colors" type="button" aria-expanded="false" aria-controls="detailsPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3M12 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M18 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg><span>Fine-tune colors</span></button>
     <button type="button" id="reset" hidden title="Reset paper and color adjustments">Reset</button>
   </div>
   <div id="detailsPanel" hidden>
@@ -256,6 +250,19 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
     <div id="scanIssue" hidden><p role="alert"></p><button id="retryScan">Retry</button> <button id="skipScan">Skip</button></div>
     <span id="busy" role="status" hidden></span>
   </div>
+  <nav id="canvasTools" role="group" aria-label="Image tools">
+    <button id="moveTool" aria-pressed="true" title="Move and resize artwork" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3"/></svg>Move</button>
+    <button id="whiteout" title="Whiteout" disabled><svg viewBox="0 0 24 24"><path d="M3 15 14 4q1-1 2 0l5 5q1 1 0 2L11 21H8l-5-5Z M8 10l7 7M10 21h11"/></svg>Whiteout</button>
+    <div id="views">
+      <label title="Compare with the original (hold Space for a quick look)"><input id="compare" type="checkbox" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4"/></svg>Compare</label>
+      <button id="ref" aria-pressed="false" hidden>Mac app</button>
+    </div>
+    <div id="markTools" hidden>
+      <button id="undoMark" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h12a5 5 0 0 1 0 10h-3"/></svg></button><button id="redoMark" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l6 6-6 6M21 10H9a5 5 0 0 0 0 10h3"/></svg></button>
+      <button id="fitView" title="Fit editing view" aria-label="Fit editing view" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M7 8h10v8H7z"/></svg></button>
+      <button id="finishMarks" title="Done" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg></button>
+    </div>
+  </nav>
   <footer>
     <div id="markHint" hidden><span id="whiteHint">Tap dust or drag over an area to whiten it.</span><span id="markCount" aria-live="polite"></span></div>
   </footer>

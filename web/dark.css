@@ -44,7 +44,7 @@
 
  /* Workspace and mobile sheet */
  header .files{background:#1b1c20;border-color:var(--line)}
- body:not(.retouching) header #toolDock,body:not(.sides,.retouching) header,#adjustments .panelTitle{
+ body header #toolDock,body:not(.sides,.retouching) header,#adjustments .panelTitle{
   background:var(--paper);border-color:var(--line)
  }
  header #toolDock,#film button,#film .slot{color:var(--copy)}
@@ -52,10 +52,10 @@
  .files #thumbs button[aria-pressed=true],body:not(.sides) header .mobileControl[aria-expanded=true]:not(#sheetHandle),
  #views label:has(:checked){background:var(--selected);color:var(--accent)}
  #thumbs button[aria-pressed=true] span{color:var(--page)}
- #discardDraft svg,#film .slot,#report{background:var(--field)}
+ .sides #film .choice,.sides #film #settings svg,#discardDraft svg,#film .slot,#report{background:var(--field)}
  #sheetHandle::after{background:#696b74}
  #sheetHandle:active::after{background:var(--muted)}
- #discardDraft:hover svg,#film .slot:hover,#film .slot:focus-visible,body.drag #film .slot{background:var(--hover)}
+ .sides #film .choice:hover,.sides #film #settings:hover svg,#discardDraft:hover svg,#film .slot:hover,#film .slot:focus-visible,body.drag #film .slot{background:var(--hover)}
  #removeScan svg{color:var(--page);border-color:#1b1c20}
  #removeScan:hover svg{background:var(--accent)}
  #sheet{--accent:#101010;--ink:#191919;color:#191919;box-shadow:0 14px 44px #0006}
@@ -68,21 +68,20 @@
  @media(hover:hover){
   .grip:hover::after{background:#24282e;border-color:white}
  }
- .retouching header #toolDock{--lg-tint:40 42 48;--lg-edge-light:#ffffff24}
- .retouching header #toolDock::after{opacity:.32}
- .retouching header #toolDock,.retouching #markHint{background-color:#222328f5;border-color:#ffffff21;box-shadow:var(--shadow)}
+ #canvasTools{box-shadow:0 0 0 1px var(--line),var(--shadow)}
+ .retouching #markHint{background-color:#222328f5;border-color:#ffffff21;box-shadow:var(--shadow)}
  #busy.working,#importStatus,#scanIssue,#calibration{background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
  #emptyCanvas{background:#26272b}
  #importPreview:not(:empty)::after{background:linear-gradient(transparent 25%,#fff2,transparent 75%)}
 
  /* Fields, sheets and export */
- button,select,.choice,nav #framing.choice,#firstDate,#prefix,#paperRequest input,
+ button,select,.choice,#firstDate,#prefix,#paperRequest input,
  #closeBatch,.exportSummary,#moreDownloads,#batchMeter{background:var(--field);border-color:#474950}
- .choice,nav #framing.choice{box-shadow:inset 0 0 0 1px #ffffff0d}
+ .choice{box-shadow:inset 0 0 0 1px #ffffff0d}
  .choice::after{border-color:var(--muted)}
  .choice select::picker(select){background:var(--paper);box-shadow:var(--shadow)}
  .choice option:checked{background:var(--selected)}
- button:hover,select:hover,.choice:hover,nav #framing.choice:hover,.choice option:is(:hover,:focus-visible),
+ button:hover,select:hover,.choice:hover,.choice option:is(:hover,:focus-visible),
  nav button:hover,#views label:hover,#closeBatch:hover,.exportAction.secondary:hover,#moreDownloads:hover,
  #moreDownloads[aria-expanded=true],#moreDownloads:not([hidden])+#downloadBatch:hover,#calibration button:hover{background:var(--hover)}
  #paperRequest p,#paperRequest small,#calibration p{color:var(--copy)}

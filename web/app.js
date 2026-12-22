@@ -31,7 +31,7 @@ function artworkBounds(){
 }
 function updateFrame(){
  queueThumb()
- $('framing').hidden=marking||!frames
+ $('framing').hidden=!frames
  $('grips').hidden=!frames
  updateMoveTool()
  if(!original)return
@@ -123,7 +123,7 @@ function ratioFrame({applied,artScale,freeBox,freeFrame,frameTarget,detected:fra
 }
 function displayRatio(){
  ratio.dataset.applied=ratio.value
- $('ratioLabel').textContent=ratio.value==='original'?'Original':ratio.value==='free'?'Free':ratio.value
+ $('ratioLabel').textContent=ratio.selectedOptions[0].textContent.split(' / ')[0]
 }
 function applyRatio(){
  displayRatio()
@@ -201,6 +201,7 @@ const imageClip=$('imageClip')
 bindDrag(imageClip,null)
 function updateMoveTool(){
  const enabled=!!frames&&!picking&&!marking&&mode==='alone'
+ $('moveTool').setAttribute('aria-pressed',String(enabled))
  imageClip.tabIndex=enabled?0:-1
  imageClip.classList.toggle('movable',enabled)
 }
@@ -268,6 +269,7 @@ function values(){
 }
 let sample=null,picking=false,paperText=''
 function pickingMode(active){
+ if(active)$('sheet').classList.remove('peek')
  picking=active
  updateMoveTool()
  if(original && active)paint('left',original)
@@ -318,26 +320,11 @@ function defaults(){
 }
 const viewport=$('viewport'),sheet=$('sheet')
 const settings=$('settings'),panel=$('detailsPanel')
-let dockMotion
-function stopDockMotion(){
- dockMotion?.cancel()
- panel.classList.remove('closing')
-}
-window.addEventListener('resize',stopDockMotion)
-function setPanel(open,animate=true){
- stopDockMotion()
+function setPanel(open,focus=true){
  if(!open&&picking)pickingMode(false)
  panel.inert=panel.hidden=!open
  settings.setAttribute('aria-expanded',String(open))
- if(animate&&!reduceMotion.matches&&document.body.classList.contains('sides')){
-   const timing={duration:open?240:180,easing:'cubic-bezier(.2,.8,.2,1)'}
-   if(!open)panel.classList.add('closing')
-   const folded={clipPath:'inset(0 0 100%)',opacity:0}
-   const shown={clipPath:'inset(0)',opacity:1}
-   dockMotion=panel.animate(open?[folded,shown]:[shown,folded],timing)
-   dockMotion.onfinish=()=>panel.classList.remove('closing')
- }
- if(!open)settings.focus({preventScroll:true})
+ if(!open&&focus)settings.focus({preventScroll:true})
 }
 settings.onclick=()=>setPanel(panel.hidden)
 document.addEventListener('keydown',e=>{
@@ -379,7 +366,6 @@ let sheetMotion
 function settleSheet(){
  sheetMotion?.cancel()
  sheetMotion=null
- viewport.classList.remove('returning')
 }
 function transitionSheet(from){
  const to=sheet.getBoundingClientRect()
@@ -387,11 +373,10 @@ function transitionSheet(from){
  const dx=from.x-to.x+(from.width-to.width)/2
  const dy=from.y-to.y+(from.height-to.height)/2
  const base=marking?'translate(-50%,-50%) ':''
- viewport.classList.toggle('returning',!marking)
  const motion=sheetMotion=sheet.animate([
    {transform:base+'translate('+dx+'px,'+dy+'px) scale('+from.width/to.width+','+from.height/to.height+')'},
    {transform:base+'translate(0px,0px) scale(1)'}
- ],{duration:marking?280:230,easing:'cubic-bezier(.22,.78,.22,1)'})
+ ],{duration:compactEditor.matches?(marking?280:230):340,easing:'cubic-bezier(.22,.78,.22,1)'})
  motion.onfinish=()=>{if(sheetMotion===motion)settleSheet()}
 }
 window.addEventListener('resize',settleSheet)
@@ -412,23 +397,29 @@ function editMarks(active){
  stopStroke()
  finishDrag(true)
  if(picking)pickingMode(false)
- if(active)stopDockMotion()
- if(active&&!panel.hidden)setPanel(false,false)
+ if(active&&compactEditor.matches&&!panel.hidden)setPanel(false,false)
  marking=active
  document.body.classList.toggle('retouching',active)
- $('adjustments').hidden=active
+ editorBar.inert=active
  updateMoveTool()
  sheet.classList.toggle('marking',active)
- $('views').hidden=$('whiteout').hidden=active
+ $('moveTool').hidden=$('views').hidden=$('whiteout').hidden=active
  $('markTools').hidden=surface.hidden=$('markHint').hidden=!active
- $('framing').hidden=active||!frames
+ $('framing').hidden=!frames
  $('sample').disabled=active
  if(!active&&original)show('alone')
  // Update hit testing immediately when the Whiteout controls resize the canvas.
  if(original)fit()
  if(from)transitionSheet(from)
 }
-$('whiteout').onclick=()=>editMarks(true)
+$('moveTool').onclick=()=>{
+ show('alone')
+ imageClip.focus({preventScroll:true})
+}
+$('whiteout').onclick=()=>{
+ show('alone')
+ editMarks(true)
+}
 $('finishMarks').onclick=()=>editMarks(false)
 $('undoMark').onclick=()=>{
  if(!marks.length)return
@@ -522,7 +513,16 @@ const compactEditor=matchMedia('(max-width:759px), (pointer:coarse) and (max-wid
 const editorBar=$('editorBar'),sheetHandle=$('sheetHandle')
 let lastSection='artworks',sheetDrag=null
 function arrangeTools(){
- document.body.classList.toggle('sides',!compactEditor.matches)
+ const desktop=!compactEditor.matches
+ document.body.classList.toggle('sides',desktop)
+ // Share the same controls and selected values with the mobile Edit sheet.
+ const host=desktop?$('film'):$('toolDock')
+ if($('paperType').parentElement===host)return
+ const anchor=desktop?$('thumbs'):$('adjustments')
+ host.insertBefore($('paperType'),anchor)
+ host.insertBefore($('ratioField'),anchor)
+ if(desktop)$('sidebarActions').append(settings)
+ else $('reset').before(settings)
 }
 function setSection(section){
  if(section)lastSection=section
@@ -587,8 +587,8 @@ function fit(){
  arrangeTools()
  // Leave room for the floating tools at Fit. Zoom can cover the entire window.
  const sideTools=marking&&document.body.classList.contains('sides')
- const insetX=marking?(sideTools?152:32):54
- const insetY=marking?(sideTools?132:200):54
+ const insetX=marking?32:54
+ const insetY=marking?(sideTools?168:200):54
  const width=viewport.clientWidth-insetX,height=viewport.clientHeight-insetY
  const scale=Math.max(.001,Math.min(width/w,height/h))
  if(empty){
@@ -636,13 +636,23 @@ $('fitView').onclick=()=>{
  fit()
 }
 document.addEventListener('keydown',e=>{
- if(e.code!=='Space'||!marking||stroke||document.querySelector('dialog[open]')||
+ if(e.code!=='Space'||stroke||document.querySelector('dialog[open]')||
     e.target.closest('input,select,button,textarea,a'))return
+ if(!marking){
+   if(!original||sheet.hidden||mode!=='alone'||picking||drag||pinch||$('compare').disabled)return
+   e.preventDefault()
+   if(!e.repeat){
+     paint('left',original)
+     sheet.classList.add('peek')
+   }
+   return
+ }
  e.preventDefault()
  spaceDown=true
  surface.classList.add('panReady')
 })
 function releaseSpace(){
+ sheet.classList.remove('peek')
  spaceDown=false
  surface.classList.remove('panReady')
 }
@@ -766,6 +776,7 @@ function paint(id,im){
  canvas.getContext('2d').drawImage(im,0,0)
 }
 function show(next){
+ sheet.classList.remove('peek')
  mode=next
  updateMoveTool()
  $('compare').checked=mode!=='alone'
@@ -812,7 +823,7 @@ function showImportPreview(item){
 }
 function beginImport(item){
  $('framing').hidden=false
- $('ratioLabel').textContent=ratio.value==='original'?'Original':ratio.value==='free'?'Free':ratio.value
+ displayRatio()
  emptyCanvas.hidden=importLayer.hidden=false
  showImportPreview(item)
  fit()
@@ -846,7 +857,7 @@ function status(message,loading=false){
  if(loading&&!importing)showLoading($('busy'),message)
  else $('busy').textContent=message
  $('save').disabled=!!message
- $('compare').disabled=$('ref').disabled=$('whiteout').disabled=!!message
+ $('compare').disabled=$('ref').disabled=$('moveTool').disabled=$('whiteout').disabled=!!message
  $('framing').inert=!!message
 }
 function done({data:d}){
@@ -1102,8 +1113,8 @@ function showEmptyEditor(){
  $('framing').hidden=false
  $('framing').inert=true
  ratio.value=ratio.querySelector('option[selected]').value
- $('ratioLabel').textContent=ratio.value
+ displayRatio()
  $('compare').checked=false
- settings.disabled=$('save').disabled=$('compare').disabled=$('whiteout').disabled=true
+ settings.disabled=$('save').disabled=$('compare').disabled=$('moveTool').disabled=$('whiteout').disabled=true
  drawStrip()
 }

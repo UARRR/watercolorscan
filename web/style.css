@@ -138,8 +138,8 @@ header #toolDock{
    backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-saturate))
  }
 }
-header :is(nav,.actions) button,nav #framing,nav #views label{border-radius:10px;border:0}
-header :is(nav,.actions) button{background:transparent}
+header .actions button{border-radius:10px;border:0}
+header .actions button{background:transparent}
 header button:focus-visible,#views label:has(:focus-visible){outline:2px solid var(--accent);outline-offset:-3px}
 #save,#markTools #finishMarks{border-radius:10px;background:var(--ink);color:#fff}
 #save:hover{background:#343434}
@@ -169,15 +169,38 @@ button:disabled{opacity:.5;cursor:default}
 button svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 
 main{grid-column:1/-1;grid-row:2;display:flex;min-width:0;min-height:0}
-section{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+section{container-type:inline-size;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .row{justify-content:space-between}
-nav{justify-content:center;flex:none;gap:2px}
-nav button,#views label,#framing{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;border:none;border-radius:10px;padding:0 12px}
-#framing{position:relative;color:var(--ink)}
-#framing svg{width:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#ratio{position:absolute;inset:0;margin:0;opacity:0;height:100%;width:100%;font-size:16px}
+/* Reserve room below the crop, then float over the full canvas in Whiteout. */
+#canvasTools{
+ align-self:center;flex:none;gap:2px;padding:5px;margin-bottom:16px;
+ background:var(--paper);color:var(--ink);border-radius:16px;
+ box-shadow:0 0 0 1px #00000008,0 2px 5px #0000000a,0 6px 20px #00000012
+}
+#viewport:has(#sheet[hidden])+#canvasTools{display:none}
+#views::before{content:"";height:22px;width:1px;margin:0 6px 0 4px;background:var(--line)}
+#compare{cursor:pointer}
+#canvasTools :is(#moveTool[aria-pressed=true],#views label:has(:checked)){
+ background:var(--selected,#eaeaea);color:var(--accent)
+}
+.retouching #canvasTools{
+ position:fixed;z-index:6;left:50%;transform:translateX(-50%);
+ bottom:max(12px,env(safe-area-inset-bottom));margin:0
+}
+@media(max-width:850px),(max-height:500px){
+ #canvasTools{margin-bottom:10px}
+ #canvasTools>button,#views label{padding-inline:7px;gap:5px}
+}
+@container(max-width:310px){
+ #canvasTools>button svg,#views svg{display:none}
+ #canvasTools>button,#views label{padding-inline:6px;font-size:12px}
+}
+#sheet.peek #comparison{display:block!important;clip-path:none}
+#sheet.peek :is(#split,#divider,#grips){display:none}
+#sheet.peek{pointer-events:none}
+nav button,#views label{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;font-size:13px;font-weight:500;cursor:pointer;background:transparent;border:none;border-radius:10px;padding:0 12px}
 nav button:hover,#views label:hover,#views label:has(:checked),[aria-pressed=true]{background:#eaeaea;color:var(--accent)}
-#viewport{flex:1;min-height:0;min-width:0;display:grid;overflow:auto;position:relative;place-items:safe center;padding:24px}
+#viewport{flex:1;min-height:0;min-width:0;display:grid;position:relative;place-items:safe center;padding:24px}
 body:has(#sheet[hidden]) :is(nav,.actions){opacity:.5;pointer-events:none}
 body:has(#sheet[hidden]) :is(nav,.actions) button:disabled{opacity:1}
 
@@ -189,7 +212,7 @@ canvas,#split{position:absolute;inset:0;width:100%;height:100%}
 #divider{position:absolute;left:var(--x);height:100%;width:2px;background:#fff;box-shadow:0 0 4px #00000055}
 #divider b{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:50%;width:40px;height:40px;background:var(--accent);border:2px solid white;color:white;text-align:center;font:23px/33px Georgia;box-shadow:0 2px 6px #0002}
 #split{opacity:0;margin:0;cursor:ew-resize}
-#sheet:focus-within{outline:2px solid var(--accent)}
+#sheet:has(:focus-visible){outline:2px solid var(--accent)}
 #busy{position:absolute;align-self:center;justify-self:center;z-index:5;pointer-events:none;background:var(--ink);color:white;padding:10px 18px;border-radius:10px;box-shadow:0 1px 10px #0002}
 footer,.caption,#time{color:var(--muted);font-size:12px}
 .caption{text-transform:uppercase;letter-spacing:1.3px;font-weight:650;font-size:11px}
@@ -208,14 +231,16 @@ input{accent-color:var(--accent);cursor:pointer}
 .check input{margin:0}
 body.drag:has(#welcome[hidden]){outline:4px dashed var(--accent);outline-offset:-6px}
 [hidden]{display:none!important}
-#paperType{width:100%;padding:18px 14px 0;font-size:13px;font-weight:500;flex:none}
-.retouching #paperType{display:none}
-body:not(.sides) #paperType{
+:is(#paperType,#ratioField){width:100%;padding:18px 14px 0;font-size:13px;font-weight:500;flex:none}
+body:not(.sides) :is(#paperType,#ratioField){
  display:flex;align-items:center;gap:12px;padding:0 10px 6px
 }
 body:not(.sides) .paperChoice{margin:0;flex:1}
 .paperChoice{display:flex;align-items:center;margin-top:7px;min-height:44px;padding:6px 34px 6px 12px}
-#preset{position:absolute;inset:0;height:100%;margin:0;opacity:0}
+body #ratioField:has(#framing[hidden]){display:none}
+#ratioLabel{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not(.sides) :is(#paperType,#ratioField)>label{width:84px}
+:is(#preset,#ratio){position:absolute;inset:0;height:100%;margin:0;opacity:0}
 #paperInfo{color:var(--muted);font-size:12px;margin:6px 0 0}
 #sampling{display:flex;align-items:center;margin-top:6px;gap:6px}
 #swatch{width:24px;height:24px;border-radius:50%;border:1px solid #0002}
@@ -271,7 +296,7 @@ body:not(.sides) .paperChoice{margin:0;flex:1}
  font-size:14px;font-weight:550;letter-spacing:-.2px;background:#fffffff2
 }
 @media(prefers-reduced-motion:no-preference){
- header :is(nav,.actions){transition:opacity .25s ease}
+ header .actions{transition:opacity .25s ease}
  #importPreview img{animation:scanArrives .36s ease-out both}
  #importStatus{animation:statusArrives .24s .1s ease-out both}
  #importPreview:not(:empty)::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,#fff7,transparent 75%);animation:scanSweep 2.2s ease-in-out infinite}
@@ -339,13 +364,13 @@ body:not(.sides) .paperChoice{margin:0;flex:1}
 }
 @media(max-width:780px), (max-width:960px) and (orientation:portrait){
  button,select{min-height:42px}
- nav button,#views label,#framing{padding:0 7px;gap:5px;min-height:44px}
+ nav button,#views label{padding:0 7px;gap:5px;min-height:44px}
  #markHint{font-size:12px}
  #sliders label{margin-top:12px}
 }
 @media(max-width:370px){
  body{--inset:6px}
- nav button,#views label,#framing{padding:0 4px;font-size:12px}
+ nav button,#views label{padding:0 4px;font-size:12px}
 }
 @media(max-height:500px) and (orientation:landscape){
  body{--inset:5px}
@@ -367,12 +392,37 @@ body:not(.sides) .paperChoice{margin:0;flex:1}
 #thumbs button[aria-pressed=true] span{background:var(--accent);color:white}
 /* The artwork list and the tool column stay independent of the canvas. */
 body{
- --sidebar:clamp(178px,18vw,232px);--tools:clamp(214px,21vw,268px);
+ --sidebar:clamp(232px,21vw,264px);--tools:clamp(214px,21vw,268px);
  --tile:48px;--tile-height:60px;
  grid-template-columns:max-content minmax(0,1fr);
  grid-template-rows:minmax(0,1fr) auto
 }
-body.sides{grid-template-columns:var(--sidebar) var(--tools) minmax(0,1fr)}
+body.sides{grid-template-columns:var(--sidebar) 0px minmax(0,1fr)}
+body.sides:has(#settings[aria-expanded=true]){grid-template-columns:var(--sidebar) var(--tools) minmax(0,1fr)}
+.sides #editorBar #toolDock{width:var(--tools)}
+.sides:has(#settings[aria-expanded=false]) #toolDock{translate:-100% 0;visibility:hidden}
+.sides #detailsPanel[hidden]{display:block!important}
+.sides #film{gap:0}
+.sides #film :is(#paperType,#ratioField){padding:12px 12px 0}
+.sides #film .choice{background:#eee}
+.sides #film .choice:hover{background:#e8e8e8}
+.sides #film #thumbs{margin-top:16px}
+.sides #film #addScans{margin-top:4px}
+#sidebarActions{width:100%;flex:none;padding-right:8px}
+body:not(.sides) .colorTitle,.sides #settings span,.sides #settings::after{display:none}
+.colorTitle{font-size:14px;font-weight:600}
+.sides #film #settings{width:44px;margin:0;color:var(--ink);background:transparent}
+.sides #film #settings svg{width:32px;height:32px;padding:7px;border-radius:50%;background:#e9e9e9}
+.sides #film #settings:hover svg{background:#dedede}
+.sides #film #settings[aria-expanded=true] svg{background:var(--ink);color:var(--paper)}
+@media(max-height:520px){
+ .sides header .files{gap:6px;padding-block:6px}
+ .sides #film :is(#paperType,#ratioField){padding-top:2px;display:flex;align-items:center;gap:6px}
+ .sides #film .choice{flex:1;margin:0}
+ .sides #film label{width:80px}
+ .sides #film #thumbs{margin-top:4px}
+}
+@media(max-height:340px){.sides header .files{overflow-y:auto}.sides .files #film{min-height:270px}}
 main{grid-area:1 / 2 / -1 / 3}
 .sides main{grid-area:1 / 3 / -1 / 4}
 body:has(#thumbs:empty) header{display:none!important}
@@ -419,22 +469,19 @@ header #save svg{display:block}
 }
 [aria-pressed=true] .fileName{font-weight:600}
 .files #film #addScans{width:calc(100% - 24px);min-height:44px;margin:0}
-.retouching header .files{display:none}
-.retouching{--sidebar:0px;--tools:auto}
+/* Keep the grid intact while the full-window Whiteout canvas slides into place. */
+.retouching:not(.sides) header{display:none}
+.sides header .files{z-index:8;--slide-time:360ms;--slide-delay:26ms}
+.sides header #toolDock{z-index:7;--slide-time:320ms;--slide-delay:0ms}
+.sides.retouching header :is(.files,#toolDock){visibility:hidden;translate:-100% 0}
+.sides.retouching:has(#settings[aria-expanded=true]) header #toolDock{translate:calc(-100% - var(--sidebar)) 0}
 .sides header #toolDock{grid-area:1 / 2 / -1 / 3;margin:0}
-body:not(.retouching) header #toolDock{
+body header #toolDock{
  display:flex;flex-direction:column;justify-self:stretch;align-self:stretch;
  margin:0;padding:0;gap:0;min-height:0;border:0;border-right:1px solid #0001;
  border-radius:0;background:#fff;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none
 }
-body:not(.retouching) #toolDock::before,body:not(.retouching) #toolDock::after{display:none}
-.sides nav{flex-direction:column;align-items:stretch;width:100%;padding:14px 10px 10px}
-.sides nav button,.sides #views label,.sides #framing{
- width:100%;padding:0 10px;min-height:44px;justify-content:flex-start;gap:10px
-}
-.sides #framing{overflow:hidden}
-.sides #views,.sides #markTools{flex-direction:column;gap:2px}
-.sides #markTools button{justify-content:center}
+body #toolDock::before,body #toolDock::after{display:none}
 @media(max-width:980px),(max-height:600px){
  body{--tile:40px;--tile-height:50px}
  header .files{padding-top:10px;gap:6px}
@@ -442,9 +489,7 @@ body:not(.retouching) #toolDock::before,body:not(.retouching) #toolDock::after{d
  .fileName{font-size:11px}
 }
 @media(max-height:600px){
- .sides #paperType{padding-top:6px}
- .sides:not(.retouching) nav{display:grid;grid-template-columns:1fr 1fr;padding:6px}
- .sides nav button,.sides #views label,.sides #framing{padding:0 4px;gap:4px;font-size:12px}
+ .sides :is(#paperType,#ratioField){padding-top:6px}
 }
 /* A single sheet below the artwork. Only its middle row expands. */
 body:not(.sides){grid-template-columns:minmax(0,1fr)}
@@ -489,12 +534,11 @@ body:not(.sides) header:not([data-section="artworks"]) #film,
 body:not(.sides,.retouching) header:not([data-section="edit"]) #toolDock{display:none}
 body:not(.sides) .files #film #addScans{width:calc(100% - 16px);min-height:40px}
 body:not(.sides) .fileName{font-size:13px}
-body:not(.sides,.retouching) nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
-body:not(.sides,.retouching) nav :is(#whiteout,#views label,#framing){
- display:flex;flex-direction:column;justify-content:center;align-items:center;
- gap:5px;width:100%;font-size:11px;min-height:60px;padding:0;font-weight:500
+.sides #adjustments{margin-top:12px}
+@media(max-height:500px){
+ body header #toolDock{overflow-y:auto}
+ #toolDock #adjustments{flex:none;overflow:visible}
 }
-body:not(.sides) #adjustments{margin-top:5px}
 @media(max-width:360px){
  body:not(.sides) header :is(#save,#artworksTab) svg{display:none}
 }
@@ -645,10 +689,11 @@ body:not(.sides) #film #discardDraft{margin-left:2px}
 
 
 @media(max-width:370px){#markHint{padding:3px 4px}}
-@media(max-height:360px){.sides nav :is(#framing,#views label,button){min-height:38px}}
 
-/* Only the retouching view can extend past the viewport. */
-#viewport:has(#sheet.marking),#viewport.returning{overflow:clip}
+/* The fitted sheet's shadow extends behind the toolbar. Only clip the zoomed view. */
+#viewport:has(#sheet.marking){overflow:clip}
+#canvasTools{z-index:5}
+body:not(.sides,.retouching) header{z-index:6}
 #sheet.marking{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 #markSurface.panReady{cursor:grab}
 #markSurface.panning{cursor:grabbing}
@@ -717,9 +762,9 @@ header #toolDock{
 }
 #settings{
  background:transparent;border:none;font-size:13px;font-weight:500;gap:8px;
- padding:0 6px;min-height:44px
+ padding:0 6px;min-height:44px;white-space:nowrap;margin-left:-6px
 }
-#settings svg{width:18px}
+#settings svg{width:17px}
 #settings::after{
  content:"";width:6px;height:6px;margin:-3px 4px 0 2px;
  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)
@@ -727,7 +772,7 @@ header #toolDock{
 #settings[aria-expanded=true]::after{transform:translateY(3px) rotate(225deg)}
 #settings:hover{background:#00000009}
 #detailsPanel{padding-top:10px}
-#detailsPanel.closing{display:block!important;pointer-events:none}
+
 @media(max-width:1060px){
  #adjustments{padding-inline:10px;font-size:13px}
 }
@@ -738,13 +783,10 @@ header #toolDock{
 /* Retouching uses a full-window surface beneath the floating controls. */
 .retouching #viewport{position:fixed;inset:0;padding:0;z-index:1}
 .retouching:not(.sides) #sheet.marking{top:calc(50% - 36px)}
-.retouching :is(.brand,#film){display:none}
-.retouching header #toolDock,.retouching #markHint{
+.retouching #markHint{
  background-color:#ffffffe6;box-shadow:0 2px 6px #0001,0 8px 26px #0001;
  border:1px solid #0001;border-radius:16px
 }
-.retouching nav{width:auto;padding:0}
-.retouching.sides header #toolDock{grid-row:1 / -1;justify-self:center;margin-left:var(--inset)}
 .retouching #markTools{gap:2px}
 .retouching #markTools button{width:44px;min-height:44px;padding:0}
 #markTools svg{width:20px}
@@ -753,20 +795,23 @@ header #toolDock{
  position:fixed;z-index:6;top:max(var(--inset),env(safe-area-inset-top));left:50%;
  transform:translateX(-50%);padding:0;pointer-events:none
 }
-.retouching #markHint{pointer-events:auto;max-width:calc(100vw - 16px);text-align:center;min-height:44px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.retouching #markHint{pointer-events:auto;max-width:calc(100vw - 16px);text-align:center;min-height:44px}
 .retouching:not(.sides) footer{top:auto;bottom:calc(64px + max(var(--inset),env(safe-area-inset-bottom)))}
-.retouching:not(.sides) header #toolDock{grid-area:2 / 1 / 3 / -1;margin:0 0 max(var(--inset),env(safe-area-inset-bottom))}
 @media(prefers-reduced-motion:no-preference){
  #markTools,#markHint,dialog[open]{animation:paletteIn .22s cubic-bezier(.2,.8,.2,1)}
- #divider,#grips,#toolDock nav>*:not(#markTools){animation:controlIn .18s ease-out}
- #toolDock{transition:background-color .2s ease,box-shadow .2s ease}
+ #divider,#grips,#canvasTools>*:not(#markTools){animation:controlIn .18s ease-out}
+ body.sides{transition:grid-template-columns .32s cubic-bezier(.32,.08,.2,1)}
+ .sides header :is(.files,#toolDock){
+   transition:translate var(--slide-time) cubic-bezier(.32,.08,.2,1),visibility var(--slide-time)
+ }
+ .sides.retouching header :is(.files,#toolDock){transition-delay:var(--slide-delay)}
  #thumbs button[aria-pressed]{transition:box-shadow .16s ease,scale .15s ease}
 }
 @keyframes paletteIn{from{opacity:0;translate:0 6px}}
 @keyframes controlIn{from{opacity:0}}
 
 /* Shared select surface. The actual select owns focus, touch and keyboard input. */
-.choice,nav #framing.choice{
+.choice{
  position:relative;min-width:0;background:#f6f6f6;border-radius:10px;
  color:var(--ink);font-size:14px;font-weight:500;
  box-shadow:inset 0 0 0 1px #0000000d;
@@ -783,16 +828,11 @@ header #toolDock{
  font:inherit;text-overflow:ellipsis;outline:none
 }
 :is(.compressRow,#nameFields,#localExamples) .choice{margin-top:7px}
-.sides nav #framing.choice{padding-right:28px}
-@media(min-height:601px){
- .sides nav #framing.choice{margin:0 4px 5px;width:auto;padding-left:12px}
-}
-body:not(.sides) #framing.choice::after{right:9px;top:14px;width:5px;height:5px}
 @media(pointer:coarse){.choice select{font-size:16px}}
 @media(hover:hover){
- .choice:hover,nav #framing.choice:hover{background:#eee}
+ .choice:hover{background:#eee}
 }
-.choice:has(:focus-visible),nav #framing.choice:has(:focus-visible){
+.choice:has(:focus-visible){
  outline:2px solid var(--ink);outline-offset:2px
 }
 .choice:has(:disabled){opacity:.55}
