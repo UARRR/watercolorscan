@@ -16,6 +16,58 @@ function suggestFrame({width:w,height:h,data:a}, paper){
  }
  if(r-l<100||b-t<100)return {page:full,art:full,paint:full}
  const W=r-l,H=b-t
+ // A sheet may cast a gray shadow or expose a pale strip of scanner
+ // backing. Compare with nearby paper along each normal so the decision
+ // is independent of the chosen paper preset. Require a bright seam for
+ // low-contrast backing, which otherwise resembles a light wash.
+ function scannerStrip(n,length,index){
+   const limit=Math.floor(n*.025),gap=Math.max(3,Math.ceil(n*.002))
+   if(limit<gap+3)return 0
+   const samples=[]
+   for(let j=0;j<160;j++){
+     const pos=Math.floor(length*(.03+.94*j/160))
+     let sum=0
+     for(let k=0;k<4;k++){
+       const i=index(limit+k,pos)*4
+       sum+=a[i]+a[i+1]+a[i+2]
+     }
+     if(sum/12>185)samples.push([pos,sum/12])
+   }
+   if(samples.length<144)return 0
+   let shadow=false,seam=false,clear=0
+   for(let d=0;d<limit;d++){
+     let dark=0,dim=0,bright=0,blank=0
+     for(const [pos,ref] of samples){
+       const i=index(d,pos)*4
+       if(a[i+3]<250)continue
+       const R=a[i],G=a[i+1],B=a[i+2]
+       if(Math.max(R,G,B)-Math.min(R,G,B)>18)continue
+       const delta=ref-(R+G+B)/3
+       if(delta>28)dark++
+       if(delta>7)dim++
+       if(delta< -9)bright++
+       if(Math.abs(delta)<11)blank++
+     }
+     if(d===0){
+       shadow=dark>=140
+       if(!shadow&&dim<112)return 0
+     }
+     if(bright>=100)seam=true
+     clear=(shadow||seam)&&blank>=130?clear+1:0
+     if(clear>=gap){
+       // A signature or brushstroke can fall between sample positions.
+       // Veto cuts through ink or pigment, ignoring adjacent scanner corners.
+       const corner=Math.ceil(length*.025)
+       for(let j=corner;j<length-corner;j++){
+         const i=index(d,j)*4
+         const lo=Math.min(a[i],a[i+1],a[i+2])
+         if(lo<145||Math.max(a[i],a[i+1],a[i+2])-lo>36)return 0
+       }
+       return d+1
+     }
+   }
+   return 0
+ }
  // Accept near-black strips only if continuous from the outer edge,
  // narrow, and followed by a band of paper. Ignore isolated dark strokes.
  function border(n,length,index,binding){
@@ -31,7 +83,7 @@ function suggestFrame({width:w,height:h,data:a}, paper){
        if(Math.abs(R+G+B)<29 && Math.max(R,G,B)-Math.min(R,G,B)<10)blank++
      }
      if(dark>=155&&black===d)black++
-     if(!binding&&!black)return 0
+     if(!binding&&!black)return scannerStrip(n,length,index)
      if((black||binding)&&shade>(binding?68:110)){last=d;clear=0}
      else if(last>=0&&blank>132)clear++
      else clear=0
@@ -259,7 +311,11 @@ function balanceFrame(frames,{data,width,height}){
        }
      }
    }
-   const shortNote=inkTiles>=4&&r-l>=2*(b-t)&&r-l<=34&&b-t<=10&&t<rows*.18
+   // Keep ink flush with the top of the sheet (dates and signatures).
+   // Only classify a detached note as disposable when there is also a
+   // gutter above it. Measure against the page, not the tight paint box.
+   const nearTop=y+t*step-(frames.page?.[1]??0)<=(b-t)*step
+   const shortNote=!nearTop&&inkTiles>=4&&r-l>=2*(b-t)&&r-l<=34&&b-t<=10&&t<rows*.18
    const fringe=(l===0||r===cols)&&r-l===1&&inkTiles<queue.length*.1
    const speck=sum<total*.0006&&(fringe||Math.max(r-l,b-t)<34&&Math.min(r-l,b-t)<=8)
    if(sum<total*.009&&(shortNote||speck)){

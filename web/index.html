@@ -261,7 +261,12 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
       </div>
     </div>
     <div id="sheet" hidden>
-      <div id="imageClip" role="group" aria-label="Artwork"><canvas id="right"></canvas><canvas id="quickLook" hidden aria-hidden="true"></canvas><div id="comparison"><canvas id="left"></canvas></div></div>
+      <div id="imageClip" role="group" aria-label="Artwork"><canvas id="right"></canvas><canvas id="quickLook" hidden aria-hidden="true"></canvas><canvas id="arrangedPage" hidden aria-hidden="true"></canvas><div id="comparison"><canvas id="left"></canvas></div></div>
+      <svg id="lassoOutline" aria-hidden="true" preserveAspectRatio="none">
+        <path id="lassoPath" vector-effect="non-scaling-stroke"/>
+        <use href="#lassoPath"/>
+      </svg>
+      <canvas id="arrangeOverlay" tabindex="-1" aria-label="Rearrange artwork" hidden></canvas>
       <div id="markSurface" hidden><canvas id="pendingMark" width="1" height="1" hidden></canvas></div>
       <div id="grips" hidden></div>
       <div id="divider" aria-hidden="true"><b id="splitHandle">‹ ›</b></div>
@@ -273,6 +278,7 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
   <nav id="canvasTools" role="group" aria-label="Image tools">
     <button id="moveTool" aria-pressed="true" title="Move and resize artwork" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3"/></svg>Move</button>
     <button id="whiteout" title="Whiteout" disabled><svg viewBox="0 0 24 24"><path d="M3 15 14 4q1-1 2 0l5 5q1 1 0 2L11 21H8l-5-5Z M8 10l7 7M10 21h11"/></svg>Whiteout</button>
+    <button id="rearrange" title="Rearrange" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-dasharray="3 3" d="M7 18C-2 12 4 2 13 3S26 15 15 17"/><path d="M11 12l10 4-4 1 3 4-2 1-3-4-3 3Z"/></svg>Rearrange</button>
     <div id="views">
       <label title="Compare with the original (hold Space for a quick look)"><input id="compare" type="checkbox" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M9 5H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4M15 5h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-4"/></svg>Compare</label>
       <button id="ref" aria-pressed="false" hidden>Mac app</button>
@@ -284,9 +290,9 @@ setTimeout(()=>document.documentElement.classList.remove('restoring'),4000)
     </div>
   </nav>
   <footer>
-    <div id="markHint" hidden><span id="whiteHint">Tap dust or drag over an area to whiten it.</span><span id="markCount" aria-live="polite"></span></div>
+    <div id="markHint" hidden><span id="arrangeHint" hidden></span><span id="whiteHint">Tap dust or drag over an area to whiten it.</span><span id="markCount" aria-live="polite"></span></div>
   </footer>
 </section>
 </main>
-<script src="profiles.js"></script><script src="app.js"></script><script src="batch.js"></script><script src="draft.js"></script><script src="calibration.js"></script><script src="welcome.js"></script>
+<script src="profiles.js"></script><script src="app.js"></script><script src="polygon-clipping.js"></script><script src="rearrange.js"></script><script src="batch.js"></script><script src="draft.js"></script><script src="calibration.js"></script><script src="welcome.js"></script>
 </html>

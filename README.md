@@ -2,7 +2,7 @@
 
 A local browser editor for scanned watercolor artwork. Estimate paper color and grain across a batch, clean the background, adjust pigments, crop, white out stray marks and export in order.
 
-[Try Watercolor Scan](https://watercolorscan.com/) · [Contribute](CONTRIBUTING.md)
+[Try Watercolor Scan](https://tools.uarrr.org/watercolorscan/) · [Contribute](CONTRIBUTING.md)
 
 ## Run locally
 
@@ -15,6 +15,12 @@ The web directory is the editable source and can also be served directly over HT
 ## Privacy and recovery
 
 The editor processes files on your device. It uses IndexedDB to save one batch of originals and edit settings. Anyone using the same browser profile can reopen it. The editor checks expiry on startup and clears drafts older than 24 hours. Use the × above the artwork list and confirm to discard the batch. Removing the last artwork also clears the draft. Your original files stay untouched. Export before closing if storage is unavailable or you need permanent copies. Clearing site data also clears recovery and local preferences.
+
+## Rearrange
+
+In Watercolor Scan, open Rearrange and draw a loop. Drag a cutout to move it, pull a corner to resize it, or use the handle above it to rotate. Use arrows to nudge by one scan pixel or Shift and arrows for ten. Hold Shift while rotating to snap near quarter turns. Escape cancels the current selection and its transforms. Click or tap outside to set the selection. To move that artwork again, draw a new loop around it. Opening Rearrange brings off-page pieces into view. Done sets the selection and returns to the editor.
+
+Run `node rearrange-smoke.mjs` with Playwright, Chromium and WebKit against the local server above.
 
 ## Adjustments
 
@@ -43,3 +49,4 @@ Third-party components retain their own licenses.
 - client-zip 2.6.0 by David Junger, MIT. Notice in web/client-zip.js. [Upstream source](https://github.com/Touffy/client-zip).
 - Adapted liquid-glass 0.3.0 CSS and SVG filter, MIT. Notice in web/style.css.
 - Fraunces by the Fraunces Project Authors, [SIL Open Font License 1.1](web/fraunces-license.txt).
+- polygon-clipping, MIT. [License and credits](web/polygon-clipping-license.txt).

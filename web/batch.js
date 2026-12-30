@@ -74,12 +74,12 @@ function discardScreen(item){
  screens.delete(item)
  for(const canvas of [view.right,view.left])if(canvas)canvas.width=canvas.height=1
 }
-function snapshot(image,box=applied,factor=artScale,mask=freeBox){
+function snapshot(image,box=applied,factor=artScale,mask=freeBox,ops){
  const c=document.createElement('canvas')
  const scale=Math.min(1,1240/Math.max(box[2],box[3]),Math.sqrt(1000000/(box[2]*box[3])))
  c.width=Math.max(1,Math.round(box[2]*scale))
  c.height=Math.max(1,Math.round(box[3]*scale))
- drawComposition(c,image,box,factor,mask)
+ drawComposition(c,image,box,factor,mask,ops)
  return c
 }
 function storeScreen(item,view){
@@ -328,10 +328,10 @@ function keepPrepared(item,d,settings){
 }
 function preparedPreview(item,image,before){
  const s=item.state
- const right=snapshot(image,s.applied,s.artScale,s.freeBox)
+ const right=snapshot(image,s.applied,s.artScale,s.freeBox,s.marks)
  // The snapshot context already maps source pixels to the cropped preview.
  const ctx=right.getContext('2d')
- for(const [x,y,w,h] of s.marks)ctx.fillRect(x-s.applied[0]/s.artScale,y-s.applied[1]/s.artScale,w,h)
+ if(!arrange.has(s.marks))for(const [x,y,w,h] of s.marks)ctx.fillRect(x-s.applied[0]/s.artScale,y-s.applied[1]/s.artScale,w,h)
  if(before||s.mode==='alone')storeScreen(item,{right,left:s.mode==='scan'?snapshot(before,s.applied,s.artScale,s.freeBox):null,mode:s.mode})
  preview(item,right,[0,0,right.width,right.height],1,null)
  item.previewed=true
@@ -737,7 +737,7 @@ batchDialog.onclick=e=>{if(e.target===batchDialog)closeBatch()}
 async function renderEdited(image,state,quality,onRender){
  let canvas
  try{
-   if(state.marks.length){
+   if(state.marks.length&&!arrange.has(state.marks)){
      canvas=document.createElement('canvas')
      canvas.width=image.width
      canvas.height=image.height
@@ -745,7 +745,7 @@ async function renderEdited(image,state,quality,onRender){
      ctx.drawImage(image,0,0)
      drawMarks(ctx,state.marks)
    }
-   return await encodeComposition(canvas||image,state.applied,state.artScale,state.freeBox,state.size,quality,onRender)
+   return await encodeComposition(canvas||image,state.applied,state.artScale,state.freeBox,state.size,quality,onRender,state.marks)
  }finally{
    if(canvas)canvas.width=canvas.height=1
  }

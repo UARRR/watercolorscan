@@ -166,6 +166,7 @@ function artworkBounds(){
    .map(n=>Math.round(n*artScale))
 }
 function updateFrame(){
+ arrange.update()
  queueThumb()
  $('framing').hidden=!frames
  $('grips').hidden=!frames
@@ -421,9 +422,14 @@ $('sheet').addEventListener('click',e=>{
  if(!picking||e.target.closest('.grip'))return
  const bounds=$('sheet').getBoundingClientRect()
  const [ox,oy,w,h]=sourceBox()
- const x=ox+(e.clientX-bounds.left)/bounds.width*w
- const y=oy+(e.clientY-bounds.top)/bounds.height*h
+ let x=ox+(e.clientX-bounds.left)/bounds.width*w
+ let y=oy+(e.clientY-bounds.top)/bounds.height*h
  const [l,t,u,v]=freeBox||fullRect()
+ if(picking==='color'&&arrange.has(marks)){
+   const source=arrange.sourcePoint(x,y)
+   if(!source)return feedback('Pick a painted area.')
+   ;[x,y]=source
+ }
  if(x<Math.max(0,l)||y<Math.max(0,t)||x>=Math.min(original.width,l+u)||y>=Math.min(original.height,t+v)){
    if(picking==='color')return feedback('Pick a painted area inside the artwork.')
    $('paperInfo').textContent='Sample the original paper inside the white margin.'
@@ -431,7 +437,7 @@ $('sheet').addEventListener('click',e=>{
  }
  if(picking==='color'){
    // Select in pre-adjustment hue space, even after rotating a color.
-   if(marks.some(([l,t,w,h])=>x>=l&&y>=t&&x<l+w&&y<t+h))return feedback('Pick a painted area.')
+   if(!arrange.has(marks)&&marks.some(([l,t,w,h])=>x>=l&&y>=t&&x<l+w&&y<t+h))return feedback('Pick a painted area.')
    const im=rendered.proxy
    let rgb
    if(im){
@@ -519,10 +525,11 @@ function drawMarks(ctx,areas=marks){
 }
 function refreshMarks(areas=marks){
  queueThumb()
- drawMarks($('right').getContext('2d'),areas)
+ if(!arrange.has(marks))drawMarks($('right').getContext('2d'),areas)
+ arrange.update()
  $('undoMark').disabled=!marks.length
  $('redoMark').disabled=!undone.length
- $('markCount').textContent=marks.length?marks.length+' marked':''
+ $('markCount').textContent=marks.length?marks.length+' edits':''
 }
 // Measure the actual layout on each side of the mode change. Only animate
 // the displayed sheet, keeping source coordinates and the export untouched.
@@ -553,7 +560,7 @@ function stopStroke(){
  stroke=null
  $('pendingMark').hidden=true
 }
-function editMarks(active){
+function editMarks(active,rearranging=false){
  const from=active!==marking&&original&&!reduceMotion.matches?sheet.getBoundingClientRect():null
  settleSheet()
  pinch=trackpad=null
@@ -569,6 +576,7 @@ function editMarks(active){
  sheet.classList.toggle('marking',active)
  $('moveTool').hidden=$('views').hidden=$('whiteout').hidden=active
  $('markTools').hidden=surface.hidden=$('markHint').hidden=!active
+ arrange.toggle(active&&rearranging)
  $('framing').hidden=!frames
  $('sample').disabled=active
  if(!active&&original)show('alone')
@@ -588,6 +596,7 @@ $('finishMarks').onclick=()=>editMarks(false)
 $('undoMark').onclick=()=>{
  if(!marks.length)return
  stopStroke()
+ arrange.clear()
  const patch=marks.pop()
  undone.push(patch)
  $('right').getContext('2d').drawImage(cleaned,0,0)
@@ -596,13 +605,19 @@ $('undoMark').onclick=()=>{
 $('redoMark').onclick=()=>{
  if(!undone.length)return
  stopStroke()
+ arrange.clear()
  marks.push(undone.pop())
  refreshMarks([marks.at(-1)])
 }
 document.addEventListener('keydown',e=>{
  if(!marking||batchDialog.open||$('picker')?.open)return
+ if(arrange.active&&arrange.key(e)){
+   e.preventDefault()
+   return
+ }
  if(e.key==='Escape'){
-   if(stroke)stopStroke()
+   if(arrange.busy)arrange.cancel()
+   else if(stroke)stopStroke()
    else editMarks(false)
  }
  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){
@@ -617,11 +632,12 @@ function selection(e){
  const dot=Math.hypot(dx,dy)<4
  const radius=dot?4:0
  const sx=stroke.x-rect.left,sy=stroke.y-rect.top
- const [l,t,u,v]=freeBox||fullRect()
- const left=Math.max(0,Math.floor(l),Math.floor(x+Math.max(0,sx+Math.min(0,dx)-radius)*w/rect.width))
- const top=Math.max(0,Math.floor(t),Math.floor(y+Math.max(0,sy+Math.min(0,dy)-radius)*h/rect.height))
- const right=Math.min(original.width,Math.ceil(l+u),Math.ceil(x+Math.min(rect.width,sx+Math.max(0,dx)+radius)*w/rect.width))
- const bottom=Math.min(original.height,Math.ceil(t+v),Math.ceil(y+Math.min(rect.height,sy+Math.max(0,dy)+radius)*h/rect.height))
+ // Cutouts can occupy added margins, beyond the original scan.
+ const [l,t,r,b]=arrange.has(marks)?[x,y,x+w,y+h]:artworkBounds().map(n=>n/artScale)
+ const left=Math.max(Math.floor(l),Math.floor(x+Math.max(0,sx+Math.min(0,dx)-radius)*w/rect.width))
+ const top=Math.max(Math.floor(t),Math.floor(y+Math.max(0,sy+Math.min(0,dy)-radius)*h/rect.height))
+ const right=Math.min(Math.ceil(r),Math.ceil(x+Math.min(rect.width,sx+Math.max(0,dx)+radius)*w/rect.width))
+ const bottom=Math.min(Math.ceil(b),Math.ceil(y+Math.min(rect.height,sy+Math.max(0,dy)+radius)*h/rect.height))
  const preview=$('pendingMark')
  preview.hidden=right<=left||bottom<=top
  if(preview.hidden)return null
@@ -660,6 +676,7 @@ surface.onpointerup=e=>{
  const patch=selection(e)
  stopStroke()
  if(!patch)return
+ if(arrange.has(marks))return arrange.commit(patch)
  marks.push(patch)
  undone.length=0
  refreshMarks([patch])
@@ -747,6 +764,7 @@ arrangeTools()
 function fit(){
  const empty=sheet.hidden&&!$('emptyCanvas').hidden
  if(drag||!empty&&(!applied||sheet.hidden))return
+ arrange.update()
  const [w,h]=empty?[3,4]:applied.slice(2)
  arrangeTools()
  // Leave room for the floating tools at Fit. Zoom can cover the entire window.
@@ -778,12 +796,13 @@ let fitWidth=0,fitHeight=0,viewZoom=1,viewX=0,viewY=0,viewPan=null,spaceDown=fal
 function positionInspection(zoom,x,y){
  const clamp=(v,limit)=>Math.max(-limit,Math.min(limit,v))
  viewZoom=zoom
- viewX=clamp(x,fitWidth*(zoom-1)/2)
- viewY=clamp(y,fitHeight*(zoom-1)/2)
+ viewX=arrange.active?x:clamp(x,fitWidth*(zoom-1)/2)
+ viewY=arrange.active?y:clamp(y,fitHeight*(zoom-1)/2)
  sheet.style.width=fitWidth*zoom+'px'
  sheet.style.height=fitHeight*zoom+'px'
  sheet.style.translate=viewX+'px '+viewY+'px'
  $('fitView').disabled=zoom===1
+ arrange.update()
 }
 function resetInspection(){
  viewZoom=1
@@ -835,7 +854,7 @@ function scaleAnchor(x,y){
 }
 function applyZoom(anchor,factor,x,y){
  if(marking){
-   const zoom=Math.max(1,Math.min(12,anchor.zoom*factor))
+   const zoom=Math.max(arrange.active ? .02 : 1,Math.min(12,anchor.zoom*factor))
    const shift=1-zoom/anchor.zoom
    positionInspection(zoom,anchor.viewX+x-anchor.x+anchor.dx*shift,
      anchor.viewY+y-anchor.y+anchor.dy*shift)
@@ -864,7 +883,7 @@ sheet.addEventListener('gesturechange',e=>{
 })
 sheet.addEventListener('gestureend',()=>{trackpad=null})
 sheet.addEventListener('wheel',e=>{
- if((!frames&&!marking)||drag||pinch||stroke||viewPan||picking||!e.deltaY)return
+ if(arrange.busy||(!frames&&!marking)||drag||pinch||stroke||viewPan||picking||!e.deltaY)return
  if(trackpad){e.preventDefault();return}
  e.preventDefault()
  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewport.clientHeight:1)
@@ -921,7 +940,8 @@ function navigate(e){
    finishDrag(!drag?.moved)
    if(splitStart!==null)setSplit(splitStart)
    const rect=sheet.getBoundingClientRect()
-   if(point.x<rect.left||point.x>rect.right||point.y<rect.top||point.y>rect.bottom)return
+   if(arrange.active)arrange.cancel()
+   else if(point.x<rect.left||point.x>rect.right||point.y<rect.top||point.y>rect.bottom)return
    pinch={...scaleAnchor(point.x,point.y),distance:point.distance}
    return
  }
@@ -1021,7 +1041,7 @@ function status(message,loading=false){
  if(loading&&!importing)showLoading($('busy'),message)
  else $('busy').textContent=message
  $('save').disabled=!!message
- $('compare').disabled=$('ref').disabled=$('moveTool').disabled=$('whiteout').disabled=!!message
+ $('compare').disabled=$('ref').disabled=$('moveTool').disabled=$('rearrange').disabled=$('whiteout').disabled=!!message
  $('framing').inert=!!message
 }
 function done({data:d}){
@@ -1092,6 +1112,7 @@ function closeProof(){
  proofWorker=waitingProof=null
  proofBusy=false
  $('quickLook').hidden=true
+ arrange.update()
 }
 function smallImage(source){
  const c=document.createElement('canvas'),k=Math.min(1,640/Math.max(source.width,source.height))
@@ -1118,7 +1139,8 @@ function sendProof(){
        ctx.putImageData(im,0,0)
        ctx.scale(im.width/original.width,im.height/original.height)
        ctx.fillStyle='white'
-       for(const rect of marks)ctx.fillRect(...rect)
+       if(!arrange.has(marks))for(const rect of marks)ctx.fillRect(...rect)
+       arrange.update()
        c.hidden=false
      }
      sendProof()
@@ -1418,7 +1440,7 @@ function exportBox({applied:box,ratio:value}={applied,ratio:ratio.value},source=
  const unit=value==='free'?[box[2]/longest,box[3]/longest]:units(value,source)
  return outputSize(box,unit,pixelBudget(source))
 }
-function drawComposition(canvas,image,box,scale,mask){
+function drawComposition(canvas,image,box,scale,mask,ops=image===$('right')?marks:[]){
  const [ox,oy,sw,sh]=box.map(n=>n/scale)
  const [l,t,u,v]=mask||[0,0,image.width,image.height]
  const ctx=canvas.getContext('2d')
@@ -1426,17 +1448,23 @@ function drawComposition(canvas,image,box,scale,mask){
  ctx.fillStyle='#fff'
  ctx.fillRect(0,0,canvas.width,canvas.height)
  ctx.scale(canvas.width/sw,canvas.height/sh)
+ if(arrange.has(ops)){
+   ctx.translate(-ox,-oy)
+   ctx.imageSmoothingQuality='high'
+   arrange.render(ctx,arrange.scene(ops),image===$('right')?cleaned:image,mask)
+   return
+ }
  ctx.beginPath()
  ctx.rect(l-ox,t-oy,u,v)
  ctx.clip()
  ctx.imageSmoothingQuality='high'
  ctx.drawImage(image,-ox,-oy)
 }
-async function encodeComposition(image,box,scale,mask,size,quality,onRender){
+async function encodeComposition(image,box,scale,mask,size,quality,onRender,ops){
  const output=document.createElement('canvas')
  output.width=size[2];output.height=size[3]
  try{
-   drawComposition(output,image,box,scale,mask)
+   drawComposition(output,image,box,scale,mask,ops)
    onRender?.(output)
    const type=quality?'image/jpeg':'image/png'
    const blob=await new Promise(resolve=>output.toBlob(resolve,type,quality))
@@ -1470,7 +1498,7 @@ function showEmptyEditor(){
  ratio.value=ratio.querySelector('option[selected]').value
  displayRatio()
  $('compare').checked=false
- settings.disabled=$('save').disabled=$('compare').disabled=$('moveTool').disabled=$('whiteout').disabled=true
+ settings.disabled=$('save').disabled=$('compare').disabled=$('moveTool').disabled=$('rearrange').disabled=$('whiteout').disabled=true
  drawStrip()
 }
 

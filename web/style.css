@@ -1009,3 +1009,19 @@ body:not(.sides) #toolDock:has(#settings[aria-expanded=true]) #adjustments{margi
 #detailsPanel .readout input:focus-visible{outline:none}
 #looks{color:var(--ink)}
 #sliders .rail input{cursor:ew-resize}
+
+/* The document clips the print. The editing surface extends into the pasteboard. */
+#arrangedPage{pointer-events:none}
+#arrangeOverlay{position:absolute;z-index:4;touch-action:none;cursor:crosshair;outline:none;-webkit-touch-callout:none}
+/* Animate only the outline, leaving the full scan and handles untouched. */
+#lassoOutline{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:3;pointer-events:none;fill:none;stroke:white;stroke-width:3}
+#lassoOutline use{stroke:#176bea;stroke-width:1.6;stroke-dasharray:5 4}
+@media(prefers-reduced-motion:no-preference){
+ #lassoOutline:has(path[d]) use{animation:lassoMarch .55s linear infinite}
+}
+@keyframes lassoMarch{to{stroke-dashoffset:-9}}
+@container(max-width:440px){
+ #canvasTools>button svg,#views svg{display:none}
+ #canvasTools>button,#views label{padding-inline:6px;font-size:12px;min-width:0}
+ #views::before{margin:0 2px}
+}
